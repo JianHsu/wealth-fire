@@ -49,6 +49,7 @@
                     <div>
                         <span class="font-bold text-xl tracking-tight text-slate-900">WealthFlow</span>
                         <span class="hidden sm:inline-block ml-2 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">FIRE 財富自由版</span>
+                        <span id="appVersionBadge" class="ml-1.5 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200/80">v1.5.0</span>
                     </div>
                 </div>
 
@@ -716,6 +717,9 @@ function sheetToObjects(sheet) {
 
     <!-- ==================== JavaScript 核心邏輯 ==================== -->
     <script>
+        // 應用程式版本號 (每次改版更新時遞增)
+        const APP_VERSION = 'v1.5.0';
+
         // 初始化圖示
         lucide.createIcons();
 
@@ -796,6 +800,9 @@ function sheetToObjects(sheet) {
 
         // 初始化載入資料
         function initApp() {
+            const versionEl = document.getElementById('appVersionBadge');
+            if (versionEl) versionEl.textContent = APP_VERSION;
+
             const savedData = localStorage.getItem('wealthflow_fire_data');
             const savedGasUrl = localStorage.getItem('wealthflow_gas_url') || '';
             const savedGasToken = localStorage.getItem('wealthflow_gas_token') || '';
