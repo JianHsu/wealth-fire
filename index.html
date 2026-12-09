@@ -325,12 +325,51 @@
                         <span class="text-xs font-bold text-indigo-900 flex items-center gap-1">
                             <i data-lucide="candlestick-chart" class="w-3.5 h-3.5"></i> 股票即時報價與損益設定
                         </span>
-                        <span class="text-[11px] text-indigo-600">台股請填 TPE:2330</span>
+                        <span class="text-[11px] text-indigo-600">支援台股官方即時報價</span>
                     </div>
+
+                    <!-- 常見股票快速選擇列表 -->
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">快速選擇熱門標的（自動帶入正確代號與名稱）</label>
+                        <select id="stockPresetSelect" onchange="applyStockPreset()" class="w-full px-3 py-2 rounded-lg border border-indigo-200 focus:ring-2 focus:ring-brand-500 outline-none text-xs bg-white text-slate-700">
+                            <option value="">-- 選擇常見台股 / ETF / 美股，或下方手動輸入 --</option>
+                            <optgroup label="🇹🇼 台股熱門 ETF">
+                                <option value="TW:0050|元大台灣50 (0050)">0050 - 元大台灣50</option>
+                                <option value="TW:006208|富邦台50 (006208)">006208 - 富邦台50</option>
+                                <option value="TW:0056|元大高股息 (0056)">0056 - 元大高股息</option>
+                                <option value="TW:00878|國泰永續高股息 (00878)">00878 - 國泰永續高股息</option>
+                                <option value="TW:00919|群益台灣精選高息 (00919)">00919 - 群益台灣精選高息</option>
+                                <option value="TW:00929|復華台灣科技優息 (00929)">00929 - 復華台灣科技優息</option>
+                                <option value="TW:00713|元大台灣高息低波 (00713)">00713 - 元大台灣高息低波</option>
+                                <option value="TW:00679B|元大美債20年 (00679B)">00679B - 元大美債20年 (上櫃)</option>
+                            </optgroup>
+                            <optgroup label="🇹🇼 台股權值與金融股">
+                                <option value="TW:2330|台積電 (2330)">2330 - 台積電</option>
+                                <option value="TW:2317|鴻海 (2317)">2317 - 鴻海</option>
+                                <option value="TW:2454|聯發科 (2454)">2454 - 聯發科</option>
+                                <option value="TW:2308|台達電 (2308)">2308 - 台達電</option>
+                                <option value="TW:2881|富邦金 (2881)">2881 - 富邦金</option>
+                                <option value="TW:2882|國泰金 (2882)">2882 - 國泰金</option>
+                                <option value="TW:2891|中信金 (2891)">2891 - 中信金</option>
+                                <option value="TW:2886|兆豐金 (2886)">2886 - 兆豐金</option>
+                                <option value="TW:2412|中華電 (2412)">2412 - 中華電</option>
+                            </optgroup>
+                            <optgroup label="🇺🇸 美股熱門 ETF & 科技股">
+                                <option value="US:VOO|Vanguard 標普500 (VOO)">VOO - Vanguard 標普500 ETF</option>
+                                <option value="US:VT|Vanguard 全世界股票 (VT)">VT - Vanguard 全世界股票 ETF</option>
+                                <option value="US:QQQ|Invesco 納斯達克100 (QQQ)">QQQ - Invesco 納斯達克100 ETF</option>
+                                <option value="US:VTI|Vanguard 整體股市 (VTI)">VTI - Vanguard 整體股市 ETF</option>
+                                <option value="US:NVDA|輝達 NVIDIA (NVDA)">NVDA - 輝達 NVIDIA</option>
+                                <option value="US:AAPL|蘋果 Apple (AAPL)">AAPL - 蘋果 Apple</option>
+                                <option value="US:TSLA|特斯拉 Tesla (TSLA)">TSLA - 特斯拉 Tesla</option>
+                            </optgroup>
+                        </select>
+                    </div>
+
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-xs font-medium text-slate-700 mb-1">股票代號 (Ticker)</label>
-                            <input type="text" id="itemTicker" placeholder="如 TPE:0050 或 VOO" class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-brand-500 outline-none text-sm uppercase bg-white">
+                            <label class="block text-xs font-medium text-slate-700 mb-1">股票代號 (台股請加 TW:)</label>
+                            <input type="text" id="itemTicker" placeholder="如 TW:0050 或 US:VOO" class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-brand-500 outline-none text-sm uppercase bg-white">
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-slate-700 mb-1">持有股數</label>
@@ -508,32 +547,75 @@ function doGet(e) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const action = e && e.parameter ? e.parameter.action : '';
 
-  // 若前端請求即時股價，利用 GOOGLEFINANCE 函數動態計算現價
+  // 若前端請求即時股價，台股改抓台灣證交所/櫃買中心官方報價，美股使用 GOOGLEFINANCE
   if (action === 'quotes') {
     const tickers = (e.parameter.tickers || '').split(',').filter(Boolean);
-    const quotes = fetchGoogleFinanceQuotes(ss, tickers);
+    const quotes = fetchAccurateQuotes(ss, tickers);
     return ContentService.createTextOutput(JSON.stringify({
       status: 'success',
       quotes: quotes
     })).setMimeType(ContentService.MimeType.JSON);
   }
+function fetchAccurateQuotes(ss, tickers) {
+  if (!tickers || tickers.length === 0) return {};
+  const result = {};
+  const usTickers = [];
 
-  const dataSheet = getOrCreateSheet(ss, 'Items', ['id', 'type', 'name', 'category', 'amount', 'rate', 'note', 'ticker', 'shares', 'avgCost', 'currentPrice', 'updatedAt']);
-  const historySheet = getOrCreateSheet(ss, 'History', ['date', 'netWorth', 'assets', 'liabilities']);
-  const configSheet = getOrCreateSheet(ss, 'Config', ['key', 'value']);
+  tickers.forEach(rawTicker => {
+    const t = rawTicker.trim().toUpperCase();
+    // 判斷是否為台股 (TW:2330, TPE:0050 或純數字/ETF如 2330, 0050, 00679B)
+    const isTw = t.startsWith('TW:') || t.startsWith('TPE:') || /^\d{4,6}[A-Z]?$/.test(t);
+    if (isTw) {
+      const code = t.replace(/^(TW:|TPE:)/, '');
+      const twPrice = fetchTaiwanStockPrice(code);
+      if (twPrice > 0) {
+        result[t] = twPrice;
+      }
+    } else {
+      usTickers.push(t);
+    }
+  });
 
-  const items = sheetToObjects(dataSheet);
-  const history = sheetToObjects(historySheet);
-  const configRows = sheetToObjects(configSheet);
-  const config = {};
-  configRows.forEach(r => config[r.key] = r.value);
+  // 美股使用 GOOGLEFINANCE 查詢
+  if (usTickers.length > 0) {
+    const quoteSheet = getOrCreateSheet(ss, 'LiveQuotes', ['Ticker', 'Price']);
+    quoteSheet.clearContents();
+    quoteSheet.appendRow(['Ticker', 'Price']);
+    const rows = usTickers.map(t => {
+      const cleanUs = t.replace(/^US:/, '');
+      return [t, `=IFERROR(GOOGLEFINANCE("${cleanUs}", "price"), 0)`];
+    });
+    quoteSheet.getRange(2, 1, rows.length, 2).setValues(rows);
+    SpreadsheetApp.flush();
+    Utilities.sleep(1500);
 
-  return ContentService.createTextOutput(JSON.stringify({
-    status: 'success',
-    items: items,
-    history: history,
-    config: config
-  })).setMimeType(ContentService.MimeType.JSON);
+    const values = quoteSheet.getRange(2, 1, rows.length, 2).getValues();
+    values.forEach(r => {
+      if (r[0] && Number(r[1]) > 0) result[r[0]] = Number(r[1]);
+    });
+  }
+
+  return result;
+}
+
+// 台灣證交所 (上市 tse) 與 櫃買中心 (上櫃 otc) 官方即時報價介面
+function fetchTaiwanStockPrice(code) {
+  try {
+    const url = `https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_${code}.tw|otc_${code}.tw&json=1&delay=0`;
+    const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    const json = JSON.parse(res.getContentText());
+    if (json && json.msgArray && json.msgArray.length > 0) {
+      for (let i = 0; i < json.msgArray.length; i++) {
+        const item = json.msgArray[i];
+        // z 為盤中最新成交價，y 為昨日收盤價 (若尚未成交或盤後取不到 z 則用 y)
+        const price = parseFloat(item.z) || parseFloat(item.y) || 0;
+        if (price > 0) return price;
+      }
+    }
+  } catch (e) {
+    Logger.log('TWSE fetch error for ' + code + ': ' + e);
+  }
+  return 0;
 }
 
 function fetchGoogleFinanceQuotes(ss, tickers) {
@@ -646,10 +728,10 @@ function sheetToObjects(sheet) {
         // 預設範例資料 (首次開啟時展示功能用)
         const DEFAULT_DATA = {
             items: [
-                { id: '1', type: 'asset', name: '元大台灣50 (0050)', category: '股票 / ETF', ticker: 'TPE:0050', shares: 10000, avgCost: 152.5, currentPrice: 196.0, amount: 1960000, rate: '', note: '長期定期定額' },
+                { id: '1', type: 'asset', name: '元大台灣50 (0050)', category: '股票 / ETF', ticker: 'TW:0050', shares: 10000, avgCost: 152.5, currentPrice: 196.0, amount: 1960000, rate: '', note: '長期定期定額' },
                 { id: '2', type: 'asset', name: '新竹市自住大樓', category: '房地產', amount: 14500000, rate: '', note: '市價估算' },
                 { id: '3', type: 'asset', name: '高利活存緊急預備金', category: '現金 / 定存', amount: 650000, rate: '', note: '6個月生活費' },
-                { id: '4', type: 'asset', name: 'Vanguard 標普500 (VOO)', category: '股票 / ETF', ticker: 'VOO', shares: 70, avgCost: 14200, currentPrice: 17850, amount: 1249500, rate: '', note: '折合台幣計價' },
+                { id: '4', type: 'asset', name: 'Vanguard 標普500 (VOO)', category: '股票 / ETF', ticker: 'US:VOO', shares: 70, avgCost: 14200, currentPrice: 17850, amount: 1249500, rate: '', note: '折合台幣計價' },
                 { id: '5', type: 'liability', name: '自住房屋貸款', category: '房屋貸款', amount: 9800000, rate: 2.18, note: '30年期房貸' },
                 { id: '6', type: 'liability', name: '電動車分期貸款', category: '汽車貸款', amount: 450000, rate: 2.50, note: '剩餘24期' }
             ],
@@ -1074,6 +1156,7 @@ function sheetToObjects(sheet) {
             document.getElementById('itemNote').value = item ? (item.note || '') : '';
 
             // 填入股票專屬資料
+            document.getElementById('stockPresetSelect').value = '';
             document.getElementById('itemTicker').value = item ? (item.ticker || '') : '';
             document.getElementById('itemShares').value = item ? (item.shares || '') : '';
             document.getElementById('itemAvgCost').value = item ? (item.avgCost || '') : '';
@@ -1084,42 +1167,14 @@ function sheetToObjects(sheet) {
             openModal('itemModal');
         }
 
-        // 切換股票專屬欄位顯示狀態
-        function toggleStockFields() {
-            const type = document.getElementById('itemType').value;
-            const category = document.getElementById('itemCategory').value;
-            const isStock = type === 'asset' && category === '股票 / ETF';
-            document.getElementById('stockFieldsGroup').classList.toggle('hidden', !isStock);
-            lucide.createIcons();
-        }
-
-        // 根據股數、成本與現價自動試算市值與未實現損益
-        function autoCalcStockValue(updateAmountInput = true) {
-            const shares = parseFloat(document.getElementById('itemShares').value) || 0;
-            const avgCost = parseFloat(document.getElementById('itemAvgCost').value) || 0;
-            const curPrice = parseFloat(document.getElementById('itemCurrentPrice').value) || 0;
-            const previewEl = document.getElementById('stockUnrealizedPreview');
-
-            if (shares > 0 && curPrice > 0) {
-                const marketVal = Math.round(shares * curPrice);
-                if (updateAmountInput) {
-                    document.getElementById('itemAmount').value = marketVal;
-                }
-                if (avgCost > 0) {
-                    const totalCost = shares * avgCost;
-                    const pnl = marketVal - totalCost;
-                    const pct = ((pnl / totalCost) * 100).toFixed(2);
-                    const sign = pnl >= 0 ? '+' : '';
-                    const color = pnl >= 0 ? 'text-emerald-600' : 'text-rose-600';
-                    previewEl.innerHTML = `
-                        <span>預估未實現損益 (成本 ${formatCurrency(totalCost)})：</span>
-                        <span class="font-bold ${color}">${sign}${formatCurrency(pnl)} (${sign}${pct}%)</span>
-                    `;
-                } else {
-                    previewEl.innerHTML = `<span>目前總市值：</span><span class="font-bold text-slate-800">${formatCurrency(marketVal)}</span>`;
-                }
-            } else {
-                previewEl.innerHTML = `<span>預估未實現損益：</span><span class="font-bold text-slate-500">請輸入股數、成本與現價</span>`;
+        // 套用熱門股票預設列表選項
+        function applyStockPreset() {
+            const val = document.getElementById('stockPresetSelect').value;
+            if (!val) return;
+            const [ticker, name] = val.split('|');
+            document.getElementById('itemTicker').value = ticker;
+            if (!document.getElementById('itemName').value.trim()) {
+                document.getElementById('itemName').value = name;
             }
         }
 
