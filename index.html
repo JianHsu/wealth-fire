@@ -52,7 +52,7 @@
                     <div>
                         <span class="font-bold text-xl tracking-tight text-slate-900">WealthFlow</span>
                         <span class="hidden sm:inline-block ml-2 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">FIRE 財富自由版</span>
-                        <button onclick="forceHardReload()" id="appVersionBadge" title="點擊強制清除快取並重新載入最新版" class="ml-1.5 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-100 hover:bg-brand-50 hover:text-brand-600 text-slate-500 border border-slate-200/80 transition active:scale-95">v1.5.1</button>
+                        <button onclick="forceHardReload()" id="appVersionBadge" title="點擊強制清除快取並重新載入最新版" class="ml-1.5 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-100 hover:bg-brand-50 hover:text-brand-600 text-slate-500 border border-slate-200/80 transition active:scale-95">v1.5.2</button>
                     </div>
                 </div>
 
@@ -560,6 +560,25 @@ function doGet(e) {
       quotes: quotes
     })).setMimeType(ContentService.MimeType.JSON);
   }
+
+  const itemsSheet = getOrCreateSheet(ss, 'Items', ['id', 'type', 'name', 'category', 'amount', 'rate', 'note', 'ticker', 'shares', 'avgCost', 'currentPrice', 'updatedAt']);
+  const historySheet = getOrCreateSheet(ss, 'History', ['date', 'netWorth', 'assets', 'liabilities']);
+  const configSheet = getOrCreateSheet(ss, 'Config', ['key', 'value']);
+
+  const items = sheetToObjects(itemsSheet);
+  const history = sheetToObjects(historySheet);
+  const configRows = sheetToObjects(configSheet);
+  let config = {};
+  configRows.forEach(r => { if (r.key) config[r.key] = r.value; });
+
+  return ContentService.createTextOutput(JSON.stringify({
+    status: 'success',
+    items: items,
+    history: history,
+    config: config
+  })).setMimeType(ContentService.MimeType.JSON);
+}
+
 function fetchAccurateQuotes(ss, tickers) {
   if (!tickers || tickers.length === 0) return {};
   const result = {};
@@ -721,7 +740,7 @@ function sheetToObjects(sheet) {
     <!-- ==================== JavaScript 核心邏輯 ==================== -->
     <script>
         // 應用程式版本號 (每次改版更新時遞增)
-        const APP_VERSION = 'v1.5.1';
+        const APP_VERSION = 'v1.5.2';
 
         // 強制破除手機瀏覽器快取並重新整理 (保留 localStorage 設定)
         function forceHardReload() {
@@ -1185,6 +1204,44 @@ function sheetToObjects(sheet) {
             toggleStockFields();
             autoCalcStockValue(false);
             openModal('itemModal');
+        }
+
+        // 切換股票專屬欄位顯示
+        function toggleStockFields() {
+            const type = document.getElementById('itemType').value;
+            const category = document.getElementById('itemCategory').value;
+            const isStock = type === 'asset' && category === '股票 / ETF';
+            document.getElementById('stockFieldsGroup').classList.toggle('hidden', !isStock);
+        }
+
+        // 即時計算股票總市值與未實現損益
+        function autoCalcStockValue(updateTotalInput = true) {
+            const shares = parseFloat(document.getElementById('itemShares').value) || 0;
+            const avgCost = parseFloat(document.getElementById('itemAvgCost').value) || 0;
+            const curPrice = parseFloat(document.getElementById('itemCurrentPrice').value) || 0;
+            const previewEl = document.getElementById('stockUnrealizedPreview');
+
+            if (updateTotalInput && shares > 0 && curPrice > 0) {
+                document.getElementById('itemAmount').value = Math.round(shares * curPrice);
+            }
+
+            if (shares > 0 && avgCost > 0 && curPrice > 0) {
+                const totalCost = shares * avgCost;
+                const totalVal = shares * curPrice;
+                const pnl = totalVal - totalCost;
+                const pnlPct = ((pnl / totalCost) * 100).toFixed(1);
+                const sign = pnl >= 0 ? '+' : '';
+                const colorClass = pnl >= 0 ? 'text-emerald-600' : 'text-rose-600';
+                previewEl.innerHTML = `
+                    <span>預估未實現損益：</span>
+                    <span class="font-bold ${colorClass}">${sign}${formatCurrency(pnl)} (${sign}${pnlPct}%)</span>
+                `;
+            } else {
+                previewEl.innerHTML = `
+                    <span>預估未實現損益：</span>
+                    <span class="font-bold text-slate-800">NT$ 0 (0.0%)</span>
+                `;
+            }
         }
 
         // 套用熱門股票預設列表選項
