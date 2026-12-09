@@ -1,0 +1,2373 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>WealthFlow FIRE - 個人資產負債、現金流與財富自由儀表板</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Chart.js 用於數據視覺化 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- 引入 Lucide Icons 圖示庫 -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- 引入 Inter 與 Noto Sans TC 字體 -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            900: '#312e81',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased selection:bg-brand-500 selection:text-white">
+
+    <!-- 頂部導覽列 -->
+    <nav class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <!-- Logo 與名稱 -->
+                <div class="flex items-center space-x-2.5">
+                    <div class="bg-gradient-to-tr from-brand-600 to-indigo-400 p-2 rounded-xl text-white shadow-md">
+                        <i data-lucide="flame" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+                    </div>
+                    <div>
+                        <span class="font-bold text-lg sm:text-xl tracking-tight text-slate-900">WealthFlow</span>
+                        <span class="hidden md:inline-block ml-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">FIRE 財富自由版</span>
+                        <button onclick="forceHardReload()" id="appVersionBadge" title="點擊強制清除快取並重新載入最新版" class="ml-1 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-100 hover:bg-brand-50 hover:text-brand-600 text-slate-500 border border-slate-200/80 transition active:scale-95">v2.0.0</button>
+                    </div>
+                </div>
+
+                <!-- 導覽操作按鈕 -->
+                <div class="flex items-center space-x-1.5 sm:space-x-2.5">
+                    <!-- 同步狀態指示器 -->
+                    <div id="syncStatusBadge" class="hidden lg:flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">
+                        <span id="syncDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                        <span id="syncText">本機離線模式</span>
+                    </div>
+
+                    <button onclick="syncWithGoogleSheets()" id="syncBtn" class="flex items-center space-x-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition active:scale-95" title="立即與 Google 試算表同步">
+                        <i data-lucide="refresh-cw" class="w-4 h-4" id="syncIcon"></i>
+                        <span class="hidden sm:inline">同步試算表</span>
+                    </button>
+
+                    <button onclick="refreshStockPrices()" id="refreshStockBtn" class="flex items-center space-x-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition active:scale-95" title="僅更新目前持有股票的即時報價">
+                        <i data-lucide="trending-up" class="w-4 h-4" id="stockRefreshIcon"></i>
+                        <span class="hidden sm:inline">更新股價</span>
+                    </button>
+
+                    <button onclick="openModal('fireModal')" class="flex items-center space-x-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 transition active:scale-95">
+                        <i data-lucide="target" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">FIRE 目標</span>
+                    </button>
+
+                    <button onclick="openModal('gsheetModal')" class="flex items-center space-x-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-brand-600 text-white hover:bg-brand-700 shadow-sm transition active:scale-95">
+                        <i data-lucide="database" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">串聯試算表</span>
+                        <span class="sm:hidden">試算表</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主要內容區塊 -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8">
+
+        <!-- 視圖切換分頁列 (資產負債 vs 現金流收支記帳) -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="inline-flex p-1.5 bg-slate-200/80 rounded-2xl self-start">
+                <button onclick="switchMainTab('networth')" id="tabBtnNetworth" class="flex items-center space-x-2 px-4 py-2 rounded-xl text-sm font-bold bg-white text-brand-600 shadow-sm transition">
+                    <i data-lucide="pie-chart" class="w-4 h-4"></i>
+                    <span>資產負債與 FIRE</span>
+                </button>
+                <button onclick="switchMainTab('cashflow')" id="tabBtnCashflow" class="flex items-center space-x-2 px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:text-slate-900 transition">
+                    <i data-lucide="arrow-left-right" class="w-4 h-4"></i>
+                    <span>現金流收支記帳</span>
+                </button>
+            </div>
+
+            <div class="text-xs text-slate-500 flex items-center space-x-2">
+                <span class="inline-block w-2 h-2 rounded-full bg-indigo-500"></span>
+                <span id="stockCacheStatusText">股票名錄快取：載入中...</span>
+            </div>
+        </div>
+
+        <!-- ==================== 分頁 1：資產負債與 FIRE 儀表板 ==================== -->
+        <div id="networthView" class="space-y-6 sm:space-y-8">
+            <!-- 頂部核心數據卡片 (KPI Cards) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                <!-- 總淨資產 -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 relative overflow-hidden">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-sm font-medium text-slate-500">總淨資產 (Net Worth)</p>
+                            <h2 id="kpiNetWorth" class="text-2xl sm:text-3xl font-bold text-slate-900 mt-2">NT$ 0</h2>
+                        </div>
+                        <div class="p-3 bg-brand-50 text-brand-600 rounded-xl">
+                            <i data-lucide="wallet" class="w-6 h-6"></i>
+                        </div>
+                    </div>
+                    <div class="mt-4 flex items-center text-xs text-slate-500">
+                        <span class="text-emerald-600 font-semibold flex items-center mr-1">
+                            <i data-lucide="trending-up" class="w-3.5 h-3.5 mr-0.5"></i> 資產 - 負債
+                        </span>
+                        <span>即時計算</span>
+                    </div>
+                </div>
+
+                <!-- 總資產 -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-sm font-medium text-slate-500">總資產 (Total Assets)</p>
+                            <h2 id="kpiTotalAssets" class="text-2xl sm:text-3xl font-bold text-emerald-600 mt-2">NT$ 0</h2>
+                        </div>
+                        <div class="p-3 bg-emerald-50 text-emerald-600 rounded-xl">
+                            <i data-lucide="landmark" class="w-6 h-6"></i>
+                        </div>
+                    </div>
+                    <div class="mt-4 flex items-center justify-between text-xs text-slate-500">
+                        <span>包含房產、股票、現金等</span>
+                        <span id="assetCountBadge" class="font-medium text-slate-700">0 筆項目</span>
+                    </div>
+                </div>
+
+                <!-- 總負債 -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-sm font-medium text-slate-500">總負債 (Total Liabilities)</p>
+                            <h2 id="kpiTotalLiabilities" class="text-2xl sm:text-3xl font-bold text-rose-600 mt-2">NT$ 0</h2>
+                        </div>
+                        <div class="p-3 bg-rose-50 text-rose-600 rounded-xl">
+                            <i data-lucide="credit-card" class="w-6 h-6"></i>
+                        </div>
+                    </div>
+                    <div class="mt-4 flex items-center justify-between text-xs text-slate-500">
+                        <span>負債比: <strong id="debtRatioText" class="text-slate-700">0%</strong></span>
+                        <span id="liabilityCountBadge" class="font-medium text-slate-700">0 筆項目</span>
+                    </div>
+                </div>
+
+                <!-- FIRE 財富自由達成率 -->
+                <div class="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-6 shadow-md relative overflow-hidden">
+                    <div class="flex justify-between items-start relative z-10">
+                        <div>
+                            <p class="text-sm font-medium text-slate-300">FIRE 財富自由達成率</p>
+                            <div class="flex items-baseline space-x-2 mt-2">
+                                <h2 id="kpiFirePercent" class="text-3xl font-bold text-amber-400">0.0%</h2>
+                            </div>
+                        </div>
+                        <div class="p-3 bg-white/10 text-amber-400 rounded-xl backdrop-blur-sm">
+                            <i data-lucide="flame" class="w-6 h-6"></i>
+                        </div>
+                    </div>
+                    <div class="mt-4 relative z-10">
+                        <div class="w-full bg-slate-700 rounded-full h-2.5 overflow-hidden">
+                            <div id="kpiFireProgressBar" class="bg-gradient-to-r from-amber-500 to-yellow-300 h-2.5 rounded-full transition-all duration-700" style="width: 0%"></div>
+                        </div>
+                        <div class="flex justify-between text-xs text-slate-300 mt-2">
+                            <span>目標: <span id="kpiFireTarget" class="font-semibold text-white">NT$ 0</span></span>
+                            <span id="kpiFireRemaining">尚差 NT$ 0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 儀表板圖表區塊 -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- 左側：資產成長與 FIRE 目標對比趨勢圖 -->
+                <div class="lg:col-span-2 bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 flex flex-col justify-between">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-900">淨資產變化與 FIRE 目標軌跡</h3>
+                            <p class="text-xs text-slate-500">每次新增或更新紀錄時自動記錄快照，追蹤長期複利成長</p>
+                        </div>
+                        <button onclick="recordSnapshotManual()" class="self-start sm:self-auto text-xs font-medium px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition flex items-center space-x-1">
+                            <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                            <span>記錄今日淨值快照</span>
+                        </button>
+                    </div>
+                    <div class="relative h-72 w-full">
+                        <canvas id="netWorthChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- 右側：資產配置分佈圖 -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900">資產類別配置分佈</h3>
+                        <p class="text-xs text-slate-500 mb-4">檢視各類資產（房產、股票、現金等）佔比</p>
+                    </div>
+                    <div class="relative h-60 w-full flex items-center justify-center">
+                        <canvas id="allocationChart"></canvas>
+                    </div>
+                    <div id="allocationLegend" class="mt-4 grid grid-cols-2 gap-2 text-xs">
+                        <!-- 動態生成圖例 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- FIRE 進階試算分析橫幅 -->
+            <div class="bg-amber-50/80 border border-amber-200/80 rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div class="flex items-start space-x-4">
+                    <div class="p-3 bg-amber-100 text-amber-600 rounded-xl shrink-0 mt-1 md:mt-0">
+                        <i data-lucide="sparkles" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-slate-900 text-base">FIRE 財富自由狀態分析 (4% 安全提領法則)</h4>
+                        <p id="fireAnalysisText" class="text-sm text-slate-600 mt-1">
+                            設定您的預期退休年支出與提領率，系統將自動計算達成財富自由所需的總資產目標。
+                        </p>
+                    </div>
+                </div>
+                <button onclick="openModal('fireModal')" class="shrink-0 px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold rounded-xl shadow-sm transition active:scale-95">
+                    調整 FIRE 參數
+                </button>
+            </div>
+
+            <!-- 資產與負債明細管理區塊 -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- 資產列表 (Assets) -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden flex flex-col">
+                    <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                        <div class="flex items-center space-x-2.5">
+                            <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+                            <h3 class="text-lg font-bold text-slate-900">資產明細 (Assets)</h3>
+                        </div>
+                        <button onclick="openItemModal('asset')" class="flex items-center space-x-1 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl shadow-sm transition active:scale-95">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>新增資產</span>
+                        </button>
+                    </div>
+                    <div class="p-4 sm:p-6 flex-1 overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="text-xs font-semibold text-slate-400 border-b border-slate-100">
+                                    <th class="pb-3">項目名稱</th>
+                                    <th class="pb-3">類別</th>
+                                    <th class="pb-3 text-right">目前市值 / 未實現損益</th>
+                                    <th class="pb-3 text-right">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="assetTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+                        </table>
+                        <div id="emptyAssetState" class="hidden py-10 text-center text-slate-400">
+                            <i data-lucide="folder-open" class="w-10 h-10 mx-auto mb-2 opacity-40"></i>
+                            <p class="text-sm">尚無資產紀錄，點擊右上角「新增資產」開始建立</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 負債列表 (Liabilities) -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden flex flex-col">
+                    <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                        <div class="flex items-center space-x-2.5">
+                            <span class="w-3 h-3 rounded-full bg-rose-500"></span>
+                            <h3 class="text-lg font-bold text-slate-900">負債明細 (Liabilities)</h3>
+                        </div>
+                        <button onclick="openItemModal('liability')" class="flex items-center space-x-1 px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium rounded-xl shadow-sm transition active:scale-95">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>新增負債</span>
+                        </button>
+                    </div>
+                    <div class="p-4 sm:p-6 flex-1 overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="text-xs font-semibold text-slate-400 border-b border-slate-100">
+                                    <th class="pb-3">項目名稱</th>
+                                    <th class="pb-3">類別 / 利率</th>
+                                    <th class="pb-3 text-right">剩餘本金</th>
+                                    <th class="pb-3 text-right">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="liabilityTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+                        </table>
+                        <div id="emptyLiabilityState" class="hidden py-10 text-center text-slate-400">
+                            <i data-lucide="check-circle-2" class="w-10 h-10 mx-auto mb-2 opacity-40 text-emerald-500"></i>
+                            <p class="text-sm">目前無任何負債紀錄，繼續保持！</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 分頁 2：現金流收支記帳儀表板 ==================== -->
+        <div id="cashflowView" class="hidden space-y-6 sm:space-y-8">
+            <!-- 月份切換控制器橫幅 -->
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="flex items-center space-x-3">
+                    <div class="p-2.5 bg-brand-50 text-brand-600 rounded-xl">
+                        <i data-lucide="calendar" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-slate-900 text-base">月份收支帳本篩選</h3>
+                        <p class="text-xs text-slate-500">切換不同月份以檢視當月收入、支出明細與儲蓄率</p>
+                    </div>
+                </div>
+
+                <!-- 上一個月 / 月份選擇器 / 下一個月 -->
+                <div class="flex items-center justify-between sm:justify-end space-x-2">
+                    <button onclick="changeCashFlowMonth(-1)" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition active:scale-95" title="上一個月">
+                        <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                    </button>
+                    <input type="month" id="cfMonthPicker" onchange="onCashFlowMonthChange()" class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-bold text-slate-800 bg-white focus:ring-2 focus:ring-brand-500 outline-none">
+                    <button onclick="changeCashFlowMonth(1)" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition active:scale-95" title="下一個月">
+                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="resetCashFlowToCurrentMonth()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-brand-50 text-brand-700 hover:bg-brand-100 transition">
+                        本月
+                    </button>
+                </div>
+            </div>
+
+            <!-- 現金流 4 大 KPI 卡片 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-sm font-medium text-slate-500"><span class="cf-month-label">本月</span>總收入</p>
+                            <h2 id="cfKpiIncome" class="text-2xl sm:text-3xl font-bold text-emerald-600 mt-2">NT$ 0</h2>
+                        </div>
+                        <div class="p-3 bg-emerald-50 text-emerald-600 rounded-xl">
+                            <i data-lucide="arrow-down-left" class="w-6 h-6"></i>
+                        </div>
+                    </div>
+                    <p id="cfIncomeCountText" class="mt-4 text-xs text-slate-500">共 0 筆收入紀錄</p>
+                </div>
+
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-sm font-medium text-slate-500"><span class="cf-month-label">本月</span>總支出</p>
+                            <h2 id="cfKpiExpense" class="text-2xl sm:text-3xl font-bold text-rose-600 mt-2">NT$ 0</h2>
+                        </div>
+                        <div class="p-3 bg-rose-50 text-rose-600 rounded-xl">
+                            <i data-lucide="arrow-up-right" class="w-6 h-6"></i>
+                        </div>
+                    </div>
+                    <p id="cfExpenseCountText" class="mt-4 text-xs text-slate-500">共 0 筆支出紀錄</p>
+                </div>
+
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-sm font-medium text-slate-500"><span class="cf-month-label">本月</span>淨現金流 (結餘)</p>
+                            <h2 id="cfKpiNet" class="text-2xl sm:text-3xl font-bold text-brand-600 mt-2">NT$ 0</h2>
+                        </div>
+                        <div class="p-3 bg-brand-50 text-brand-600 rounded-xl">
+                            <i data-lucide="piggy-bank" class="w-6 h-6"></i>
+                        </div>
+                    </div>
+                    <p class="mt-4 text-xs text-slate-500">可投入 FIRE 資產之自由資金</p>
+                </div>
+
+                <div class="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-6 shadow-md">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-sm font-medium text-slate-300"><span class="cf-month-label">本月</span>儲蓄率 (Savings Rate)</p>
+                            <h2 id="cfKpiSavingsRate" class="text-3xl font-bold text-amber-400 mt-2">0.0%</h2>
+                        </div>
+                        <div class="p-3 bg-white/10 text-amber-400 rounded-xl">
+                            <i data-lucide="percent" class="w-6 h-6"></i>
+                        </div>
+                    </div>
+                    <p class="mt-4 text-xs text-slate-300">FIRE 建議目標：維持 <strong class="text-white">40% 以上</strong></p>
+                </div>
+            </div>
+
+            <!-- 現金流雙圖表分析 -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- 近 6 個月收支趨勢圖 -->
+                <div class="lg:col-span-2 bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
+                    <div class="mb-4">
+                        <h3 class="text-lg font-bold text-slate-900">近 6 個月收支與淨現金流趨勢</h3>
+                        <p class="text-xs text-slate-500">跨月份比較收入、支出與每月淨儲蓄變化</p>
+                    </div>
+                    <div class="relative h-72 w-full">
+                        <canvas id="cashFlowTrendChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- 選定月份支出類別佔比圖 -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900"><span class="cf-month-label">本月</span>支出類別分佈</h3>
+                        <p class="text-xs text-slate-500 mb-4">掌握當月主要開銷去向</p>
+                    </div>
+                    <div class="relative h-56 w-full flex items-center justify-center">
+                        <canvas id="expenseCategoryChart"></canvas>
+                    </div>
+                    <div id="expenseLegend" class="mt-4 grid grid-cols-2 gap-2 text-xs"></div>
+                </div>
+            </div>
+
+            <!-- 選定月份收入與支出明細表 -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-center space-x-2.5">
+                        <span class="w-3 h-3 rounded-full bg-brand-600"></span>
+                        <h3 class="text-lg font-bold text-slate-900"><span id="cfTableMonthTitle">2026-12</span> 收支明細紀錄</h3>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <button onclick="openCashFlowModal('income')" class="flex items-center space-x-1 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl shadow-sm transition active:scale-95">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>記一筆收入</span>
+                        </button>
+                        <button onclick="openCashFlowModal('expense')" class="flex items-center space-x-1 px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium rounded-xl shadow-sm transition active:scale-95">
+                            <i data-lucide="minus" class="w-4 h-4"></i>
+                            <span>記一筆支出</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="p-4 sm:p-6 overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="text-xs font-semibold text-slate-400 border-b border-slate-100">
+                                <th class="pb-3">日期</th>
+                                <th class="pb-3">類型 / 類別</th>
+                                <th class="pb-3">項目說明</th>
+                                <th class="pb-3 text-right">金額</th>
+                                <th class="pb-3 text-right">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cashFlowTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+                    </table>
+                    <div id="emptyCashFlowState" class="hidden py-12 text-center text-slate-400">
+                        <i data-lucide="receipt" class="w-10 h-10 mx-auto mb-2 opacity-40"></i>
+                        <p class="text-sm">該月份尚無收支紀錄，點擊右上角按鈕開始記帳！</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- ==================== 彈出視窗 (Modals) ==================== -->
+
+    <!-- 1. 新增/編輯 資產或負債 Modal -->
+    <div id="itemModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white rounded-t-2xl sm:rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl border border-slate-100 transform transition-all max-h-[90dvh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-4 sm:mb-5">
+                <h3 id="itemModalTitle" class="text-lg sm:text-xl font-bold text-slate-900">新增資產</h3>
+                <button type="button" onclick="closeModal('itemModal')" class="text-slate-400 hover:text-slate-700 p-2 rounded-xl hover:bg-slate-100 transition" aria-label="關閉">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            
+            <form id="itemForm" onsubmit="handleItemSubmit(event)" class="space-y-4">
+                <input type="hidden" id="itemId">
+                <input type="hidden" id="itemType">
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">類別</label>
+                    <select id="itemCategory" required onchange="toggleStockFields()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none text-sm bg-white">
+                    </select>
+                </div>
+
+                <!-- 股票 / ETF 專屬欄位 (搜尋自動完成強制點選清單) -->
+                <div id="stockFieldsGroup" class="hidden space-y-3 p-3.5 bg-indigo-50/70 rounded-xl border border-indigo-200/80">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-indigo-900">📈 搜尋並點選上市櫃 / 美股標的</span>
+                        <span id="stockSelectedBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800">尚未鎖定標的</span>
+                    </div>
+
+                    <div class="relative">
+                        <label class="block text-xs font-medium text-slate-700 mb-1">輸入代號或名稱搜尋（必須從彈出清單點選）</label>
+                        <input type="text" id="stockSearchInput" autocomplete="off" oninput="filterStockDropdown()" onfocus="filterStockDropdown()" placeholder="例如輸入：0050、台積電、高股息、VOO..." class="w-full px-3 py-2 rounded-lg border border-indigo-300 focus:ring-2 focus:ring-brand-500 outline-none text-sm bg-white">
+                        <div id="stockAutocompleteList" class="hidden absolute left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg z-30 divide-y divide-slate-100 text-xs"></div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">已鎖定系統代號</label>
+                            <input type="text" id="itemTicker" readonly placeholder="請從上方清單點選" class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-100 text-slate-600 outline-none text-sm font-mono uppercase cursor-not-allowed">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">持有股數</label>
+                            <input type="number" id="itemShares" min="0" step="any" oninput="autoCalcStockValue()" placeholder="例如：1000" class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-brand-500 outline-none text-sm bg-white">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">平均買進成本 (單價)</label>
+                            <input type="number" id="itemAvgCost" min="0" step="any" oninput="autoCalcStockValue()" placeholder="每股平均成本" class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-brand-500 outline-none text-sm bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">目前市價 (單價)</label>
+                            <input type="number" id="itemCurrentPrice" min="0" step="any" oninput="autoCalcStockValue()" placeholder="同步或手動輸入" class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-brand-500 outline-none text-sm bg-white">
+                        </div>
+                    </div>
+                    <div id="stockUnrealizedPreview" class="text-xs text-slate-600 flex justify-between pt-1 border-t border-indigo-200/60">
+                        <span>預估未實現損益：</span>
+                        <span class="font-bold text-slate-800">NT$ 0 (0.0%)</span>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">項目名稱</label>
+                    <input type="text" id="itemName" required placeholder="例如：元大台灣50 (0050)、自住房屋" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none text-sm">
+                </div>
+
+                <div>
+                    <label id="itemAmountLabel" class="block text-sm font-medium text-slate-700 mb-1">金額 (TWD)</label>
+                    <input type="number" id="itemAmount" required min="0" step="any" placeholder="請輸入金額" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none text-sm">
+                </div>
+
+                <div id="interestRateGroup" class="hidden">
+                    <label class="block text-sm font-medium text-slate-700 mb-1">年利率 % (選填)</label>
+                    <input type="number" id="itemRate" min="0" max="100" step="0.01" placeholder="例如：2.18" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none text-sm">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">備註說明 (選填)</label>
+                    <input type="text" id="itemNote" placeholder="例如：定期定額、每月還款2.5萬" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none text-sm">
+                </div>
+
+                <div class="pt-3 flex justify-end space-x-3 pb-2 sm:pb-0">
+                    <button type="button" onclick="closeModal('itemModal')" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">取消</button>
+                    <button type="submit" id="itemSubmitBtn" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 shadow-sm transition">儲存項目</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 2. 新增/編輯 現金流收支記帳 Modal -->
+    <div id="cashFlowModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white rounded-t-2xl sm:rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl border border-slate-100 max-h-[90dvh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-4">
+                <h3 id="cfModalTitle" class="text-lg sm:text-xl font-bold text-slate-900">記一筆支出</h3>
+                <button type="button" onclick="closeModal('cashFlowModal')" class="text-slate-400 hover:text-slate-700 p-2 rounded-xl hover:bg-slate-100 transition" aria-label="關閉">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <form onsubmit="handleCashFlowSubmit(event)" class="space-y-4">
+                <input type="hidden" id="cfId">
+                <input type="hidden" id="cfType">
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">日期</label>
+                        <input type="date" id="cfDate" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-brand-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">收支類別</label>
+                        <select id="cfCategory" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-brand-500 outline-none"></select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">金額 (TWD)</label>
+                    <input type="number" id="cfAmount" required min="1" step="any" placeholder="請輸入金額" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">項目說明 / 備註</label>
+                    <input type="text" id="cfNote" required placeholder="例如：本薪入帳、0050 股息、午餐、房貸扣款" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                </div>
+
+                <div class="pt-3 flex justify-end space-x-3 pb-2 sm:pb-0">
+                    <button type="button" onclick="closeModal('cashFlowModal')" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">取消</button>
+                    <button type="submit" id="cfSubmitBtn" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 shadow-sm">儲存紀錄</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3. 設定 FIRE 財富自由目標 Modal -->
+    <div id="fireModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white rounded-t-2xl sm:rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl border border-slate-100 max-h-[90dvh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-4 sm:mb-5">
+                <div class="flex items-center space-x-2">
+                    <i data-lucide="flame" class="w-5 h-5 sm:w-6 sm:h-6 text-amber-500 shrink-0"></i>
+                    <h3 class="text-lg sm:text-xl font-bold text-slate-900">FIRE 財富自由目標設定</h3>
+                </div>
+                <button type="button" onclick="closeModal('fireModal')" class="text-slate-400 hover:text-slate-700 p-2 rounded-xl hover:bg-slate-100 transition shrink-0" aria-label="關閉">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <form onsubmit="handleFireSubmit(event)" class="space-y-3.5 sm:space-y-4">
+                <div class="p-3 sm:p-3.5 bg-amber-50 rounded-xl border border-amber-200/70 text-xs text-amber-900 space-y-1">
+                    <p class="font-semibold">💡 什麼是 4% 法則？</p>
+                    <p class="leading-relaxed">當您的「淨資產」達到「退休後年支出 ÷ 提領率 (通常為 4%)」時，每年靠投資收益提領 4% 即可支應生活開銷，達成財富自由。</p>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">設定模式</label>
+                    <select id="fireMode" onchange="toggleFireMode()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
+                        <option value="expense">依「退休年支出 & 提領率」自動計算</option>
+                        <option value="direct">直接輸入「目標淨資產總額」</option>
+                    </select>
+                </div>
+
+                <div id="fireExpenseGroup" class="space-y-3.5 sm:space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">預期退休後「每年生活支出」 (TWD)</label>
+                        <input type="number" id="fireAnnualExpense" min="10000" step="10000" oninput="previewFireTarget()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">安全提領率 SWR (%)</label>
+                        <input type="number" id="fireSwr" min="1" max="15" step="0.1" value="4.0" oninput="previewFireTarget()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+                    </div>
+                </div>
+
+                <div id="fireDirectGroup" class="hidden">
+                    <label class="block text-sm font-medium text-slate-700 mb-1">直接設定 FIRE 目標淨資產 (TWD)</label>
+                    <input type="number" id="fireDirectTarget" min="100000" step="100000" oninput="previewFireTarget()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+                </div>
+
+                <div class="bg-slate-900 text-white p-3.5 sm:p-4 rounded-xl flex flex-wrap justify-between items-center gap-2">
+                    <span class="text-xs sm:text-sm text-slate-300">計算出的 FIRE 目標金額：</span>
+                    <span id="firePreviewAmount" class="text-lg sm:text-xl font-bold text-amber-400">NT$ 0</span>
+                </div>
+
+                <div class="pt-2 flex justify-end space-x-3 pb-2 sm:pb-0">
+                    <button type="button" onclick="closeModal('fireModal')" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">取消</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-amber-500 hover:bg-amber-600 shadow-sm">儲存 FIRE 設定</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 4. 串聯 Google 試算表設定與 GAS 教學 Modal -->
+    <div id="gsheetModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white rounded-t-2xl sm:rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-xl border border-slate-100 max-h-[90dvh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-4">
+                <div class="flex items-center space-x-2">
+                    <div class="p-2 bg-emerald-100 text-emerald-700 rounded-lg shrink-0">
+                        <i data-lucide="shield-check" class="w-5 h-5"></i>
+                    </div>
+                    <h3 class="text-lg sm:text-xl font-bold text-slate-900">串聯 Google 試算表 (安全驗證版)</h3>
+                </div>
+                <button type="button" onclick="closeModal('gsheetModal')" class="text-slate-400 hover:text-slate-700 p-2 rounded-xl hover:bg-slate-100 transition shrink-0" aria-label="關閉">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="space-y-4 sm:space-y-5 text-sm text-slate-600">
+                <!-- 網址與密碼輸入框 -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                    <div>
+                        <label class="block font-bold text-slate-800 mb-1">步驟 1：貼上 Google Apps Script 網頁應用程式網址</label>
+                        <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none text-sm font-mono bg-white">
+                    </div>
+
+                    <div>
+                        <label class="block font-bold text-slate-800 mb-1">步驟 2：輸入自訂 API 存取密碼 (Token)</label>
+                        <input type="password" id="gasTokenInput" placeholder="請輸入與 Code.gs 相同的專屬密碼 (設定一次即可)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none text-sm bg-white">
+                        <p class="text-xs text-slate-500 mt-1">🔒 密碼僅儲存在您的手機/電腦本機中，後續使用無需重複輸入。</p>
+                    </div>
+
+                    <div class="flex flex-wrap gap-2 pt-1">
+                        <button onclick="saveGasUrl()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl transition">儲存並測試連線</button>
+                        <button onclick="syncStockDirectoryFromCloud()" id="syncDirBtn" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl transition">增量同步全市場台股名錄</button>
+                        <button onclick="clearGasUrl()" class="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-medium rounded-xl transition">斷開連線</button>
+                    </div>
+                </div>
+
+                <!-- 懶人部署教學 -->
+                <div class="space-y-3">
+                    <h4 class="font-bold text-slate-800 flex items-center space-x-1.5">
+                        <i data-lucide="book-open" class="w-4 h-4 text-brand-600"></i>
+                        <span>Google Apps Script 後端部署步驟（支援收支記帳、增量股票名錄與防封鎖報價）：</span>
+                    </h4>
+                    <ol class="list-decimal list-inside space-y-1.5 text-slate-600 bg-slate-50 p-4 rounded-xl border border-slate-200/80 text-xs sm:text-sm">
+                        <li>前往 <a href="https://sheets.new" target="_blank" class="text-brand-600 underline font-medium">sheets.new</a> 建立試算表，點擊 <strong>「擴充功能」</strong> &gt; <strong>「Apps Script」</strong>。</li>
+                        <li>貼上以下程式碼，並將第一行的 <code class="bg-slate-200 px-1.5 py-0.5 rounded text-rose-600 font-mono">MySecret2026!</code> 修改為您專屬的密碼。</li>
+                        <li>點擊右上角 <strong>「部署」</strong> &gt; <strong>「管理部署作業」</strong> &gt; <strong>「編輯」</strong> &gt; <strong>「建立新版本」</strong> &gt; <strong>「部署」</strong>。</li>
+                        <li>綁定後可點擊上方「增量同步全市場台股名錄」，系統僅會補上試算表尚無的新上市櫃股票名稱。</li>
+                    </ol>
+
+                    <!-- GAS 程式碼區塊 -->
+                    <div class="relative">
+                        <div class="flex justify-between items-center bg-slate-800 text-slate-200 px-4 py-2 rounded-t-xl text-xs">
+                            <span class="font-mono">Code.gs (含現金流、增量股票名錄與防封鎖即時報價)</span>
+                            <button onclick="copyGasCode()" class="flex items-center space-x-1 px-2.5 py-1 bg-slate-700 hover:bg-slate-600 rounded-lg text-white transition">
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                <span id="copyBtnText">複製程式碼</span>
+                            </button>
+                        </div>
+                        <pre id="gasCodeBlock" class="bg-slate-900 text-emerald-300 p-4 rounded-b-xl text-xs font-mono overflow-x-auto max-h-56 leading-relaxed">// 請將下方引號內的密碼改為您自己設定的專屬密碼
+const SECRET_TOKEN = 'MySecret2026!';
+
+function verifyToken(token) {
+  return SECRET_TOKEN && token === SECRET_TOKEN;
+}
+
+function doGet(e) {
+  const token = e && e.parameter ? e.parameter.token : '';
+  if (!verifyToken(token)) {
+    return ContentService.createTextOutput(JSON.stringify({
+      status: 'error',
+      message: 'API 存取密碼錯誤 (Unauthorized)'
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const action = e && e.parameter ? e.parameter.action : '';
+
+  // 1. 精準按需股價查詢 (僅針對資產明細中有持有的標的發送請求，且每次間隔 600ms 防封鎖)
+  if (action === 'quotes') {
+    const tickers = (e.parameter.tickers || '').split(',').filter(Boolean);
+    const quotes = fetchAccurateQuotesWithThrottle(ss, tickers);
+    return ContentService.createTextOutput(JSON.stringify({
+      status: 'success',
+      quotes: quotes
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  // 2. 增量同步全市場台股上市櫃股票與 ETF 名錄 (僅寫入試算表中尚未存在的代號)
+  if (action === 'syncDirectory') {
+    const dirResult = syncTaiwanStockDirectoryIncremental(ss);
+    return ContentService.createTextOutput(JSON.stringify({
+      status: 'success',
+      addedCount: dirResult.addedCount,
+      directory: dirResult.directory
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  const itemsSheet = getOrCreateSheet(ss, 'Items', ['id', 'type', 'name', 'category', 'amount', 'rate', 'note', 'ticker', 'shares', 'avgCost', 'currentPrice', 'updatedAt']);
+  const historySheet = getOrCreateSheet(ss, 'History', ['date', 'netWorth', 'assets', 'liabilities']);
+  const cashFlowSheet = getOrCreateSheet(ss, 'CashFlow', ['id', 'type', 'date', 'category', 'amount', 'note']);
+  const configSheet = getOrCreateSheet(ss, 'Config', ['key', 'value']);
+  const dirSheet = getOrCreateSheet(ss, 'StockDirectory', ['ticker', 'name', 'market']);
+
+  const items = sheetToObjects(itemsSheet);
+  const history = sheetToObjects(historySheet);
+  const cashFlow = sheetToObjects(cashFlowSheet);
+  const directory = sheetToObjects(dirSheet);
+  const configRows = sheetToObjects(configSheet);
+  let config = {};
+  configRows.forEach(r => { if (r.key) config[r.key] = r.value; });
+
+  return ContentService.createTextOutput(JSON.stringify({
+    status: 'success',
+    items: items,
+    history: history,
+    cashFlow: cashFlow,
+    directory: directory,
+    config: config
+  })).setMimeType(ContentService.MimeType.JSON);
+}
+
+// 增量同步台股上市(TWSE)與上櫃(TPEx)股票名稱，僅新增試算表尚未收錄的代號
+function syncTaiwanStockDirectoryIncremental(ss) {
+  const dirSheet = getOrCreateSheet(ss, 'StockDirectory', ['ticker', 'name', 'market']);
+  const existingData = dirSheet.getDataRange().getValues();
+  const existingSet = new Set();
+  const fullDirectory = [];
+
+  for (let i = 1; i < existingData.length; i++) {
+    const t = String(existingData[i][0] || '').trim().toUpperCase();
+    const n = String(existingData[i][1] || '').trim();
+    const m = String(existingData[i][2] || '').trim();
+    if (t) {
+      existingSet.add(t);
+      fullDirectory.push({ ticker: t, name: n, market: m });
+    }
+  }
+
+  const newRows = [];
+
+  // 抓取台灣證交所上市股票與 ETF
+  try {
+    const twseRes = UrlFetchApp.fetch('https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL', { muteHttpExceptions: true });
+    const twseList = JSON.parse(twseRes.getContentText());
+    if (Array.isArray(twseList)) {
+      twseList.forEach(item => {
+        const code = String(item.Code || '').trim();
+        const name = String(item.Name || '').trim();
+        if (code && name) {
+          const ticker = 'TW:' + code;
+          if (!existingSet.has(ticker)) {
+            existingSet.add(ticker);
+            newRows.push([ticker, name, 'TWSE']);
+            fullDirectory.push({ ticker: ticker, name: name, market: 'TWSE' });
+          }
+        }
+      });
+    }
+  } catch (e) { Logger.log('TWSE Dir Error: ' + e); }
+
+  // 請求間隔 800ms 避免高頻率觸發限制
+  Utilities.sleep(800);
+
+  // 抓取櫃買中心上櫃股票與債券 ETF
+  try {
+    const tpexRes = UrlFetchApp.fetch('https://www.tpex.org.tw/openapi/v1/tpex_mainboard_quotes', { muteHttpExceptions: true });
+    const tpexList = JSON.parse(tpexRes.getContentText());
+    if (Array.isArray(tpexList)) {
+      tpexList.forEach(item => {
+        const code = String(item.SecuritiesCompanyCode || '').trim();
+        const name = String(item.CompanyName || '').trim();
+        if (code && name) {
+          const ticker = 'TW:' + code;
+          if (!existingSet.has(ticker)) {
+            existingSet.add(ticker);
+            newRows.push([ticker, name, 'TPEx']);
+            fullDirectory.push({ ticker: ticker, name: name, market: 'TPEx' });
+          }
+        }
+      });
+    }
+  } catch (e) { Logger.log('TPEx Dir Error: ' + e); }
+
+  if (newRows.length > 0) {
+    dirSheet.getRange(dirSheet.getLastRow() + 1, 1, newRows.length, 3).setValues(newRows);
+  }
+
+  return { addedCount: newRows.length, directory: fullDirectory };
+}
+
+// 查詢持有股票即時價格（每次 API 請求間隔 600ms 防止被 Yahoo Finance 封鎖，並寫入 QuoteCache 暫存）
+function fetchAccurateQuotesWithThrottle(ss, tickers) {
+  if (!tickers || tickers.length === 0) return {};
+  const result = {};
+  const cacheSheet = getOrCreateSheet(ss, 'QuoteCache', ['ticker', 'price', 'updatedAt']);
+  const nowStr = new Date().toISOString();
+
+  tickers.forEach((rawTicker, idx) => {
+    if (idx > 0) Utilities.sleep(600); // 每次請求強制間隔 600ms 防封鎖
+    const t = rawTicker.trim().toUpperCase();
+    const isTw = t.startsWith('TW:') || t.startsWith('TPE:') || /^\d{4,6}[A-Z]?$/.test(t);
+    let price = 0;
+
+    if (isTw) {
+      const code = t.replace(/^(TW:|TPE:)/, '');
+      price = fetchYahooFinancePrice(code + '.TW');
+      if (price <= 0) {
+        Utilities.sleep(400);
+        price = fetchYahooFinancePrice(code + '.TWO');
+      }
+    } else {
+      const cleanUs = t.replace(/^US:/, '');
+      price = fetchYahooFinancePrice(cleanUs);
+    }
+
+    if (price > 0) {
+      result[t] = price;
+      cacheSheet.appendRow([t, price, nowStr]);
+    }
+  });
+
+  return result;
+}
+
+function fetchYahooFinancePrice(symbol) {
+  try {
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1d`;
+    const res = UrlFetchApp.fetch(url, {
+      muteHttpExceptions: true,
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }
+    });
+    const json = JSON.parse(res.getContentText());
+    const meta = json && json.chart && json.chart.result && json.chart.result[0] && json.chart.result[0].meta;
+    if (meta && meta.regularMarketPrice) {
+      return Number(meta.regularMarketPrice);
+    }
+  } catch (e) {
+    Logger.log('Yahoo fetch error for ' + symbol + ': ' + e);
+  }
+  return 0;
+}
+
+function doPost(e) {
+  const payload = JSON.parse(e.postData.contents);
+  if (!verifyToken(payload.token)) {
+    return ContentService.createTextOutput(JSON.stringify({
+      status: 'error',
+      message: 'API 存取密碼錯誤 (Unauthorized)'
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  
+  // 1. 覆寫最新資產負債清單
+  const dataSheet = getOrCreateSheet(ss, 'Items', ['id', 'type', 'name', 'category', 'amount', 'rate', 'note', 'ticker', 'shares', 'avgCost', 'currentPrice', 'updatedAt']);
+  dataSheet.clearContents();
+  dataSheet.appendRow(['id', 'type', 'name', 'category', 'amount', 'rate', 'note', 'ticker', 'shares', 'avgCost', 'currentPrice', 'updatedAt']);
+  if (payload.items && payload.items.length > 0) {
+    const rows = payload.items.map(i => [
+      i.id, i.type, i.name, i.category, i.amount, i.rate || '', i.note || '',
+      i.ticker || '', i.shares || '', i.avgCost || '', i.currentPrice || '', new Date().toISOString()
+    ]);
+    dataSheet.getRange(2, 1, rows.length, 12).setValues(rows);
+  }
+
+  // 2. 覆寫歷史淨值快照
+  const historySheet = getOrCreateSheet(ss, 'History', ['date', 'netWorth', 'assets', 'liabilities']);
+  historySheet.clearContents();
+  historySheet.appendRow(['date', 'netWorth', 'assets', 'liabilities']);
+  if (payload.history && payload.history.length > 0) {
+    const hRows = payload.history.map(h => [h.date, h.netWorth, h.assets, h.liabilities]);
+    historySheet.getRange(2, 1, hRows.length, 4).setValues(hRows);
+  }
+
+  // 3. 覆寫現金流收支明細
+  const cfSheet = getOrCreateSheet(ss, 'CashFlow', ['id', 'type', 'date', 'category', 'amount', 'note']);
+  cfSheet.clearContents();
+  cfSheet.appendRow(['id', 'type', 'date', 'category', 'amount', 'note']);
+  if (payload.cashFlow && payload.cashFlow.length > 0) {
+    const cfRows = payload.cashFlow.map(c => [c.id, c.type, c.date, c.category, c.amount, c.note || '']);
+    cfSheet.getRange(2, 1, cfRows.length, 6).setValues(cfRows);
+  }
+
+  // 4. 儲存 FIRE 設定
+  const configSheet = getOrCreateSheet(ss, 'Config', ['key', 'value']);
+  configSheet.clearContents();
+  configSheet.appendRow(['key', 'value']);
+  if (payload.fireConfig) {
+    configSheet.appendRow(['fireConfig', JSON.stringify(payload.fireConfig)]);
+  }
+
+  return ContentService.createTextOutput(JSON.stringify({ status: 'success' }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function getOrCreateSheet(ss, name, headers) {
+  let sheet = ss.getSheetByName(name);
+  if (!sheet) {
+    sheet = ss.insertSheet(name);
+    sheet.appendRow(headers);
+  }
+  return sheet;
+}
+
+function sheetToObjects(sheet) {
+  const data = sheet.getDataRange().getValues();
+  if (data.length <= 1) return [];
+  const headers = data[0];
+  return data.slice(1).map(row => {
+    let obj = {};
+    headers.forEach((h, idx) => obj[h] = row[idx]);
+    return obj;
+  });
+}</pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 全域提示訊息 Toast -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center space-x-2.5 text-sm font-medium">
+            <i data-lucide="info" class="w-4 h-4 text-brand-400" id="toastIcon"></i>
+            <span id="toastMessage">訊息提示</span>
+        </div>
+    </div>
+
+    <!-- ==================== JavaScript 核心邏輯 ==================== -->
+    <script>
+        // 應用程式版本號 (每次改版更新時遞增)
+        const APP_VERSION = 'v2.0.0';
+
+        // 強制破除手機瀏覽器快取並重新整理 (保留 localStorage 設定)
+        function forceHardReload() {
+            showToast('正在強制向伺服器重新載入最新版本...', 'info');
+            const url = new URL(window.location.href);
+            url.searchParams.set('t', Date.now());
+            setTimeout(() => {
+                window.location.replace(url.toString());
+            }, 400);
+        }
+
+        // 初始化圖示
+        lucide.createIcons();
+
+        // 資產負債與現金流類別定義
+        const CATEGORIES = {
+            asset: ['股票 / ETF', '房地產', '現金 / 定存', '基金 / 債券', '加密貨幣', '儲蓄險 / 退休金', '其他資產'],
+            liability: ['房屋貸款', '汽車貸款', '信用貸款', '學貸 / 質押借款', '信用卡分期', '其他負債'],
+            income: ['薪資獎金', '股息 / 配息', '租金收入', '副業 / 接案', '投資已實現獲利', '其他收入'],
+            expense: ['餐飲伙食', '房租 / 房貸支出', '交通油資', '水電網路帳單', '購物娛樂', '保險醫療', '定期定額投資扣款', '其他支出']
+        };
+
+        // 內建常用台股 / ETF / 美股名錄 (離線時立即可用，綁定試算表後可增量擴充全市場上市櫃名單)
+        const BUILTIN_STOCK_DIRECTORY = [
+            { ticker: 'TW:0050', name: '元大台灣50', market: 'TWSE' },
+            { ticker: 'TW:006208', name: '富邦台50', market: 'TWSE' },
+            { ticker: 'TW:0056', name: '元大高股息', market: 'TWSE' },
+            { ticker: 'TW:00878', name: '國泰永續高股息', market: 'TWSE' },
+            { ticker: 'TW:00919', name: '群益台灣精選高息', market: 'TWSE' },
+            { ticker: 'TW:00929', name: '復華台灣科技優息', market: 'TWSE' },
+            { ticker: 'TW:00713', name: '元大台灣高息低波', market: 'TWSE' },
+            { ticker: 'TW:00679B', name: '元大美債20年', market: 'TPEx' },
+            { ticker: 'TW:00687B', name: '國泰20年美債', market: 'TPEx' },
+            { ticker: 'TW:2330', name: '台積電', market: 'TWSE' },
+            { ticker: 'TW:2317', name: '鴻海', market: 'TWSE' },
+            { ticker: 'TW:2454', name: '聯發科', market: 'TWSE' },
+            { ticker: 'TW:2308', name: '台達電', market: 'TWSE' },
+            { ticker: 'TW:2382', name: '廣達', market: 'TWSE' },
+            { ticker: 'TW:2881', name: '富邦金', market: 'TWSE' },
+            { ticker: 'TW:2882', name: '國泰金', market: 'TWSE' },
+            { ticker: 'TW:2891', name: '中信金', market: 'TWSE' },
+            { ticker: 'TW:2886', name: '兆豐金', market: 'TWSE' },
+            { ticker: 'TW:2884', name: '玉山金', market: 'TWSE' },
+            { ticker: 'TW:2412', name: '中華電', market: 'TWSE' },
+            { ticker: 'US:VOO', name: 'Vanguard 標普500 ETF', market: 'US' },
+            { ticker: 'US:VT', name: 'Vanguard 全世界股票 ETF', market: 'US' },
+            { ticker: 'US:QQQ', name: 'Invesco 納斯達克100 ETF', market: 'US' },
+            { ticker: 'US:VTI', name: 'Vanguard 整體股市 ETF', market: 'US' },
+            { ticker: 'US:NVDA', name: '輝達 NVIDIA', market: 'US' },
+            { ticker: 'US:AAPL', name: '蘋果 Apple', market: 'US' },
+            { ticker: 'US:MSFT', name: '微軟 Microsoft', market: 'US' },
+            { ticker: 'US:TSLA', name: '特斯拉 Tesla', market: 'US' }
+        ];
+
+        // 預設範例資料
+        const DEFAULT_DATA = {
+            items: [
+                { id: '1', type: 'asset', name: '元大台灣50 (0050)', category: '股票 / ETF', ticker: 'TW:0050', shares: 10000, avgCost: 78.5, currentPrice: 90.6, amount: 906000, rate: '', note: '長期定期定額' },
+                { id: '2', type: 'asset', name: '新竹市自住大樓', category: '房地產', amount: 14500000, rate: '', note: '市價估算' },
+                { id: '3', type: 'asset', name: '高利活存緊急預備金', category: '現金 / 定存', amount: 650000, rate: '', note: '6個月生活費' },
+                { id: '4', type: 'asset', name: 'Vanguard 標普500 (VOO)', category: '股票 / ETF', ticker: 'US:VOO', shares: 70, avgCost: 14200, currentPrice: 17850, amount: 1249500, rate: '', note: '折合台幣計價' },
+                { id: '5', type: 'liability', name: '自住房屋貸款', category: '房屋貸款', amount: 9800000, rate: 2.18, note: '30年期房貸' },
+                { id: '6', type: 'liability', name: '電動車分期貸款', category: '汽車貸款', amount: 450000, rate: 2.50, note: '剩餘24期' }
+            ],
+            history: [
+                { date: '2026-07', netWorth: 5500000, assets: 16100000, liabilities: 10600000 },
+                { date: '2026-08', netWorth: 5850000, assets: 16400000, liabilities: 10550000 },
+                { date: '2026-09', netWorth: 6200000, assets: 16700000, liabilities: 10500000 },
+                { date: '2026-10', netWorth: 6550000, assets: 16950000, liabilities: 10400000 },
+                { date: '2026-11', netWorth: 6800000, assets: 17100000, liabilities: 10300000 },
+                { date: '2026-12', netWorth: 7055500, assets: 17305500, liabilities: 10250000 }
+            ],
+            cashFlow: [
+                { id: 'cf_1', type: 'income', date: '2026-12-05', category: '薪資獎金', amount: 95000, note: '12月本薪入帳' },
+                { id: 'cf_2', type: 'income', date: '2026-12-08', category: '股息 / 配息', amount: 12500, note: '高股息 ETF 季配息' },
+                { id: 'cf_3', type: 'expense', date: '2026-12-02', category: '房租 / 房貸支出', amount: 34500, note: '玉山房貸月付金' },
+                { id: 'cf_4', type: 'expense', date: '2026-12-06', category: '餐飲伙食', amount: 11200, note: '日常餐費與採買' },
+                { id: 'cf_5', type: 'expense', date: '2026-12-09', category: '交通油資', amount: 3800, note: '高鐵與充電費用' },
+                { id: 'cf_6', type: 'income', date: '2026-11-05', category: '薪資獎金', amount: 95000, note: '11月本薪入帳' },
+                { id: 'cf_7', type: 'expense', date: '2026-11-02', category: '房租 / 房貸支出', amount: 34500, note: '玉山房貸月付金' },
+                { id: 'cf_8', type: 'expense', date: '2026-11-18', category: '購物娛樂', amount: 16500, note: '雙11生活用品補貨' }
+            ],
+            fireConfig: {
+                mode: 'expense',
+                annualExpense: 800000,
+                swr: 4.0,
+                directTarget: 20000000
+            }
+        };
+
+        // 應用程式狀態
+        let appState = {
+            items: [],
+            history: [],
+            cashFlow: [],
+            fireConfig: { mode: 'expense', annualExpense: 800000, swr: 4.0, directTarget: 20000000 },
+            stockDirectory: [...BUILTIN_STOCK_DIRECTORY],
+            quoteCache: {}, // 本機股價暫存 { 'TW:0050': { price: 90.6, updatedAt: '...' } }
+            selectedCfMonth: '', // 目前檢視的現金流月份 YYYY-MM
+            gasUrl: '',
+            gasToken: ''
+        };
+
+        // 圖表實例
+        let netWorthChartInstance = null;
+        let allocationChartInstance = null;
+        let cashFlowTrendChartInstance = null;
+        let expenseCategoryChartInstance = null;
+
+        // 取得當前月份 YYYY-MM
+        function getCurrentYearMonth() {
+            const now = new Date();
+            return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        }
+
+        // 格式化貨幣
+        function formatCurrency(num) {
+            return 'NT$ ' + Math.round(num).toLocaleString('zh-TW');
+        }
+
+        // 顯示提示訊息 Toast
+        function showToast(msg, type = 'info') {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toastMessage');
+            const toastIcon = document.getElementById('toastIcon');
+            
+            toastMsg.textContent = msg;
+            if (type === 'success') {
+                toastIcon.setAttribute('data-lucide', 'check-circle');
+                toastIcon.className = 'w-4 h-4 text-emerald-400';
+            } else if (type === 'error') {
+                toastIcon.setAttribute('data-lucide', 'alert-circle');
+                toastIcon.className = 'w-4 h-4 text-rose-400';
+            } else {
+                toastIcon.setAttribute('data-lucide', 'info');
+                toastIcon.className = 'w-4 h-4 text-brand-400';
+            }
+            lucide.createIcons();
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3200);
+        }
+
+        // 切換主分頁 (資產負債 vs 現金流收支記帳)
+        function switchMainTab(tab) {
+            const isNetworth = tab === 'networth';
+            document.getElementById('networthView').classList.toggle('hidden', !isNetworth);
+            document.getElementById('cashflowView').classList.toggle('hidden', isNetworth);
+
+            const btnNet = document.getElementById('tabBtnNetworth');
+            const btnCf = document.getElementById('tabBtnCashflow');
+
+            if (isNetworth) {
+                btnNet.className = 'flex items-center space-x-2 px-4 py-2 rounded-xl text-sm font-bold bg-white text-brand-600 shadow-sm transition';
+                btnCf.className = 'flex items-center space-x-2 px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:text-slate-900 transition';
+                renderAll();
+            } else {
+                btnCf.className = 'flex items-center space-x-2 px-4 py-2 rounded-xl text-sm font-bold bg-white text-brand-600 shadow-sm transition';
+                btnNet.className = 'flex items-center space-x-2 px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:text-slate-900 transition';
+                renderCashFlowDashboard();
+            }
+        }
+
+        // 初始化載入資料
+        function initApp() {
+            const versionEl = document.getElementById('appVersionBadge');
+            if (versionEl) versionEl.textContent = APP_VERSION;
+
+            appState.selectedCfMonth = getCurrentYearMonth();
+            const monthPicker = document.getElementById('cfMonthPicker');
+            if (monthPicker) monthPicker.value = appState.selectedCfMonth;
+
+            const savedData = localStorage.getItem('wealthflow_fire_data');
+            const savedDir = localStorage.getItem('wealthflow_stock_directory');
+            const savedQuoteCache = localStorage.getItem('wealthflow_quote_cache');
+            const savedGasUrl = localStorage.getItem('wealthflow_gas_url') || '';
+            const savedGasToken = localStorage.getItem('wealthflow_gas_token') || '';
+            
+            appState.gasUrl = savedGasUrl;
+            appState.gasToken = savedGasToken;
+            document.getElementById('gasUrlInput').value = savedGasUrl;
+            document.getElementById('gasTokenInput').value = savedGasToken;
+
+            if (savedDir) {
+                try {
+                    const parsedDir = JSON.parse(savedDir);
+                    if (Array.isArray(parsedDir) && parsedDir.length > 0) {
+                        mergeStockDirectory(parsedDir);
+                    }
+                } catch (e) {}
+            }
+
+            if (savedQuoteCache) {
+                try {
+                    appState.quoteCache = JSON.parse(savedQuoteCache) || {};
+                } catch (e) {}
+            }
+
+            if (savedData) {
+                try {
+                    const parsed = JSON.parse(savedData);
+                    appState.items = parsed.items || [];
+                    appState.history = parsed.history || [];
+                    appState.cashFlow = parsed.cashFlow || DEFAULT_DATA.cashFlow;
+                    appState.fireConfig = parsed.fireConfig || DEFAULT_DATA.fireConfig;
+                } catch (e) {
+                    appState = { ...appState, ...DEFAULT_DATA };
+                }
+            } else {
+                appState = { ...appState, ...DEFAULT_DATA };
+                saveToLocal();
+            }
+
+            updateStockDirectoryBadge();
+            updateSyncBadge();
+            renderAll();
+
+            // 若有設定 Google 試算表網址，自動背景拉取最新資料
+            if (appState.gasUrl) {
+                syncWithGoogleSheets(true);
+            }
+        }
+
+        // 合併股票名錄並去重
+        function mergeStockDirectory(newList) {
+            const map = new Map();
+            appState.stockDirectory.forEach(s => map.set(s.ticker.toUpperCase(), s));
+            newList.forEach(s => {
+                if (s && s.ticker && s.name) {
+                    map.set(String(s.ticker).toUpperCase(), {
+                        ticker: String(s.ticker).toUpperCase(),
+                        name: String(s.name).trim(),
+                        market: s.market || 'TWSE'
+                    });
+                }
+            });
+            appState.stockDirectory = Array.from(map.values());
+            localStorage.setItem('wealthflow_stock_directory', JSON.stringify(appState.stockDirectory));
+            updateStockDirectoryBadge();
+        }
+
+        function updateStockDirectoryBadge() {
+            const el = document.getElementById('stockCacheStatusText');
+            if (el) {
+                el.textContent = `股票名錄本機快取：已收錄 ${appState.stockDirectory.length.toLocaleString()} 檔標的`;
+            }
+        }
+
+        // 儲存至 LocalStorage 並選擇性同步至 Google Sheets
+        function saveToLocal(triggerCloudSync = false) {
+            localStorage.setItem('wealthflow_fire_data', JSON.stringify({
+                items: appState.items,
+                history: appState.history,
+                cashFlow: appState.cashFlow,
+                fireConfig: appState.fireConfig
+            }));
+
+            if (triggerCloudSync && appState.gasUrl) {
+                pushToGoogleSheets();
+            }
+        }
+
+        // 計算 FIRE 目標金額
+        function getFireTarget() {
+            const cfg = appState.fireConfig;
+            if (cfg.mode === 'direct') {
+                return Number(cfg.directTarget) || 0;
+            }
+            const swr = Number(cfg.swr) || 4.0;
+            const expense = Number(cfg.annualExpense) || 0;
+            return swr > 0 ? (expense / (swr / 100)) : 0;
+        }
+
+        // ==================== 資產負債與 FIRE 渲染 ====================
+        function renderAll() {
+            let totalAssets = 0;
+            let totalLiabilities = 0;
+            let assetCount = 0;
+            let liabilityCount = 0;
+
+            const assetBody = document.getElementById('assetTableBody');
+            const liabilityBody = document.getElementById('liabilityTableBody');
+            assetBody.innerHTML = '';
+            liabilityBody.innerHTML = '';
+
+            appState.items.forEach(item => {
+                const amount = Number(item.amount) || 0;
+                if (item.type === 'asset') {
+                    totalAssets += amount;
+                    assetCount++;
+
+                    let pnlHtml = '';
+                    let stockMetaHtml = '';
+                    const shares = Number(item.shares) || 0;
+                    const avgCost = Number(item.avgCost) || 0;
+                    const curPrice = Number(item.currentPrice) || 0;
+
+                    if (item.category === '股票 / ETF' && shares > 0) {
+                        stockMetaHtml = `<div class="text-xs text-indigo-600 font-medium mt-0.5">${item.ticker ? escapeHtml(item.ticker) + ' · ' : ''}${shares.toLocaleString()} 股 @ ${curPrice.toLocaleString()}</div>`;
+                        if (avgCost > 0) {
+                            const totalCost = shares * avgCost;
+                            const pnl = amount - totalCost;
+                            const pnlPct = ((pnl / totalCost) * 100).toFixed(1);
+                            const isProfit = pnl >= 0;
+                            const sign = isProfit ? '+' : '';
+                            const colorClass = isProfit ? 'text-emerald-600 bg-emerald-50' : 'text-rose-600 bg-rose-50';
+                            pnlHtml = `
+                                <div class="mt-1 inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold ${colorClass}">
+                                    ${sign}${formatCurrency(pnl)} (${sign}${pnlPct}%)
+                                </div>
+                            `;
+                        }
+                    }
+
+                    assetBody.innerHTML += `
+                        <tr class="hover:bg-slate-50/80 transition group">
+                            <td class="py-3.5 pr-2">
+                                <div class="font-semibold text-slate-800">${escapeHtml(item.name)}</div>
+                                ${stockMetaHtml}
+                                ${item.note ? `<div class="text-xs text-slate-400 mt-0.5">${escapeHtml(item.note)}</div>` : ''}
+                            </td>
+                            <td class="py-3.5 pr-2">
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                                    ${escapeHtml(item.category)}
+                                </span>
+                            </td>
+                            <td class="py-3.5 text-right whitespace-nowrap">
+                                <div class="font-bold text-slate-800">${formatCurrency(amount)}</div>
+                                ${pnlHtml}
+                            </td>
+                            <td class="py-3.5 text-right whitespace-nowrap pl-2">
+                                <button onclick="editItem('${item.id}')" class="p-1.5 text-slate-400 hover:text-brand-600 rounded-lg hover:bg-brand-50 transition" title="編輯">
+                                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="deleteItem('${item.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition" title="刪除">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                } else {
+                    totalLiabilities += amount;
+                    liabilityCount++;
+                    liabilityBody.innerHTML += `
+                        <tr class="hover:bg-slate-50/80 transition group">
+                            <td class="py-3.5 pr-2">
+                                <div class="font-semibold text-slate-800">${escapeHtml(item.name)}</div>
+                                ${item.note ? `<div class="text-xs text-slate-400 mt-0.5">${escapeHtml(item.note)}</div>` : ''}
+                            </td>
+                            <td class="py-3.5 pr-2">
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200/60">
+                                    ${escapeHtml(item.category)}
+                                </span>
+                                ${item.rate ? `<span class="ml-1 text-xs text-slate-500 font-medium">${item.rate}%</span>` : ''}
+                            </td>
+                            <td class="py-3.5 text-right font-bold text-rose-600 whitespace-nowrap">
+                                ${formatCurrency(amount)}
+                            </td>
+                            <td class="py-3.5 text-right whitespace-nowrap pl-2">
+                                <button onclick="editItem('${item.id}')" class="p-1.5 text-slate-400 hover:text-brand-600 rounded-lg hover:bg-brand-50 transition" title="編輯">
+                                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="deleteItem('${item.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition" title="刪除">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                }
+            });
+
+            document.getElementById('emptyAssetState').classList.toggle('hidden', assetCount > 0);
+            document.getElementById('emptyLiabilityState').classList.toggle('hidden', liabilityCount > 0);
+
+            const netWorth = totalAssets - totalLiabilities;
+            const debtRatio = totalAssets > 0 ? ((totalLiabilities / totalAssets) * 100).toFixed(1) : 0;
+            const fireTarget = getFireTarget();
+            const firePercent = fireTarget > 0 ? Math.max(0, (netWorth / fireTarget) * 100) : 0;
+            const fireRemaining = Math.max(0, fireTarget - netWorth);
+
+            document.getElementById('kpiNetWorth').textContent = formatCurrency(netWorth);
+            document.getElementById('kpiTotalAssets').textContent = formatCurrency(totalAssets);
+            document.getElementById('kpiTotalLiabilities').textContent = formatCurrency(totalLiabilities);
+            document.getElementById('assetCountBadge').textContent = `${assetCount} 筆項目`;
+            document.getElementById('liabilityCountBadge').textContent = `${liabilityCount} 筆項目`;
+            document.getElementById('debtRatioText').textContent = `${debtRatio}%`;
+
+            document.getElementById('kpiFirePercent').textContent = `${firePercent.toFixed(1)}%`;
+            document.getElementById('kpiFireProgressBar').style.width = `${Math.min(100, firePercent)}%`;
+            document.getElementById('kpiFireTarget').textContent = formatCurrency(fireTarget);
+            document.getElementById('kpiFireRemaining').textContent = fireRemaining > 0 ? `尚差 ${formatCurrency(fireRemaining)}` : '🎉 已達成財富自由！';
+
+            const monthlyPassiveIncome = (netWorth * (appState.fireConfig.swr / 100)) / 12;
+            document.getElementById('fireAnalysisText').innerHTML = `
+                目前您的淨資產為 <strong class="text-slate-900">${formatCurrency(netWorth)}</strong>，若以 <strong class="text-amber-700">${appState.fireConfig.swr}% 安全提領率</strong> 估算，
+                目前資產每月約可創造 <strong class="text-emerald-700">${formatCurrency(monthlyPassiveIncome)}</strong> 被動現金流，距離目標還差 <strong class="text-slate-900">${formatCurrency(fireRemaining)}</strong>。
+            `;
+
+            lucide.createIcons();
+            renderCharts(fireTarget);
+        }
+
+        function renderCharts(fireTarget) {
+            const ctxNet = document.getElementById('netWorthChart').getContext('2d');
+            const labels = appState.history.map(h => h.date);
+            const netWorthData = appState.history.map(h => h.netWorth);
+            const assetsData = appState.history.map(h => h.assets);
+            const targetLineData = appState.history.map(() => fireTarget);
+
+            if (netWorthChartInstance) netWorthChartInstance.destroy();
+
+            netWorthChartInstance = new Chart(ctxNet, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: '淨資產 (Net Worth)',
+                            data: netWorthData,
+                            borderColor: '#4f46e5',
+                            backgroundColor: 'rgba(79, 70, 229, 0.12)',
+                            borderWidth: 3,
+                            fill: true,
+                            tension: 0.35,
+                            pointRadius: 4,
+                            pointBackgroundColor: '#4f46e5'
+                        },
+                        {
+                            label: '總資產 (Total Assets)',
+                            data: assetsData,
+                            borderColor: '#10b981',
+                            borderWidth: 2,
+                            borderDash: [4, 4],
+                            fill: false,
+                            tension: 0.35,
+                            pointRadius: 2
+                        },
+                        {
+                            label: 'FIRE 財富自由目標線',
+                            data: targetLineData,
+                            borderColor: '#f59e0b',
+                            borderWidth: 2,
+                            borderDash: [6, 4],
+                            fill: false,
+                            pointRadius: 0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8, font: { size: 12 } } },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.dataset.label + ': ' + formatCurrency(context.parsed.y);
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            grid: { color: '#f1f5f9' },
+                            ticks: {
+                                callback: function(value) {
+                                    return (value / 10000).toLocaleString() + ' 萬';
+                                },
+                                font: { size: 11 }
+                            }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { size: 11 } }
+                        }
+                    }
+                }
+            });
+
+            const categoryTotals = {};
+            appState.items.filter(i => i.type === 'asset').forEach(item => {
+                categoryTotals[item.category] = (categoryTotals[item.category] || 0) + Number(item.amount);
+            });
+
+            const pieLabels = Object.keys(categoryTotals);
+            const pieValues = Object.values(categoryTotals);
+            const pieColors = ['#4f46e5', '#10b981', '#0ea5e9', '#f59e0b', '#8b5cf6', '#ec4899', '#64748b'];
+
+            const ctxAlloc = document.getElementById('allocationChart').getContext('2d');
+            if (allocationChartInstance) allocationChartInstance.destroy();
+
+            allocationChartInstance = new Chart(ctxAlloc, {
+                type: 'doughnut',
+                data: {
+                    labels: pieLabels.length ? pieLabels : ['尚無資產'],
+                    datasets: [{
+                        data: pieValues.length ? pieValues : [1],
+                        backgroundColor: pieValues.length ? pieColors.slice(0, pieLabels.length) : ['#e2e8f0'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '68%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            enabled: pieValues.length > 0,
+                            callbacks: {
+                                label: function(context) {
+                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                    const pct = ((context.parsed / total) * 100).toFixed(1);
+                                    return `${context.label}: ${formatCurrency(context.parsed)} (${pct}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            const legendContainer = document.getElementById('allocationLegend');
+            legendContainer.innerHTML = '';
+            const totalAssetSum = pieValues.reduce((a, b) => a + b, 0);
+            pieLabels.forEach((label, idx) => {
+                const pct = totalAssetSum > 0 ? ((pieValues[idx] / totalAssetSum) * 100).toFixed(1) : 0;
+                legendContainer.innerHTML += `
+                    <div class="flex items-center justify-between bg-slate-50 px-2.5 py-1.5 rounded-lg">
+                        <div class="flex items-center space-x-1.5 truncate">
+                            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${pieColors[idx % pieColors.length]}"></span>
+                            <span class="text-slate-600 truncate">${label}</span>
+                        </div>
+                        <span class="font-semibold text-slate-800 ml-1">${pct}%</span>
+                    </div>
+                `;
+            });
+        }
+
+        // ==================== 現金流收支記帳與月份切換邏輯 ====================
+
+        function changeCashFlowMonth(delta) {
+            const current = appState.selectedCfMonth || getCurrentYearMonth();
+            const [y, m] = current.split('-').map(Number);
+            const d = new Date(y, m - 1 + delta, 1);
+            const nextYm = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+            appState.selectedCfMonth = nextYm;
+            document.getElementById('cfMonthPicker').value = nextYm;
+            renderCashFlowDashboard();
+        }
+
+        function onCashFlowMonthChange() {
+            const val = document.getElementById('cfMonthPicker').value;
+            if (val) {
+                appState.selectedCfMonth = val;
+                renderCashFlowDashboard();
+            }
+        }
+
+        function resetCashFlowToCurrentMonth() {
+            appState.selectedCfMonth = getCurrentYearMonth();
+            document.getElementById('cfMonthPicker').value = appState.selectedCfMonth;
+            renderCashFlowDashboard();
+        }
+
+        function renderCashFlowDashboard() {
+            const targetYm = appState.selectedCfMonth || getCurrentYearMonth();
+            document.getElementById('cfTableMonthTitle').textContent = targetYm;
+            document.querySelectorAll('.cf-month-label').forEach(el => {
+                el.textContent = targetYm === getCurrentYearMonth() ? '本月' : `${targetYm} `;
+            });
+
+            // 篩選出該月份的收支明細（依日期新到舊排序）
+            const monthRecords = appState.cashFlow
+                .filter(c => String(c.date || '').startsWith(targetYm))
+                .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+
+            let totalIncome = 0;
+            let totalExpense = 0;
+            let incomeCount = 0;
+            let expenseCount = 0;
+
+            const tbody = document.getElementById('cashFlowTableBody');
+            tbody.innerHTML = '';
+
+            monthRecords.forEach(rec => {
+                const amt = Number(rec.amount) || 0;
+                const isIncome = rec.type === 'income';
+                if (isIncome) {
+                    totalIncome += amt;
+                    incomeCount++;
+                } else {
+                    totalExpense += amt;
+                    expenseCount++;
+                }
+
+                const badgeClass = isIncome
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70'
+                    : 'bg-rose-50 text-rose-700 border-rose-200/70';
+                const amtClass = isIncome ? 'text-emerald-600' : 'text-rose-600';
+                const sign = isIncome ? '+' : '-';
+
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="py-3.5 pr-2 font-mono text-xs text-slate-500 whitespace-nowrap">${escapeHtml(rec.date)}</td>
+                        <td class="py-3.5 pr-2 whitespace-nowrap">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium border ${badgeClass}">
+                                ${escapeHtml(rec.category)}
+                            </span>
+                        </td>
+                        <td class="py-3.5 pr-2 font-medium text-slate-800">${escapeHtml(rec.note)}</td>
+                        <td class="py-3.5 text-right font-bold whitespace-nowrap ${amtClass}">
+                            ${sign}${formatCurrency(amt)}
+                        </td>
+                        <td class="py-3.5 text-right whitespace-nowrap pl-2">
+                            <button onclick="editCashFlow('${rec.id}')" class="p-1.5 text-slate-400 hover:text-brand-600 rounded-lg hover:bg-brand-50 transition" title="編輯">
+                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="deleteCashFlow('${rec.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition" title="刪除">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            document.getElementById('emptyCashFlowState').classList.toggle('hidden', monthRecords.length > 0);
+
+            const netCashFlow = totalIncome - totalExpense;
+            const savingsRate = totalIncome > 0 ? ((netCashFlow / totalIncome) * 100) : 0;
+
+            document.getElementById('cfKpiIncome').textContent = formatCurrency(totalIncome);
+            document.getElementById('cfKpiExpense').textContent = formatCurrency(totalExpense);
+            document.getElementById('cfKpiNet').textContent = formatCurrency(netCashFlow);
+            document.getElementById('cfKpiNet').className = `text-2xl sm:text-3xl font-bold mt-2 ${netCashFlow >= 0 ? 'text-brand-600' : 'text-rose-600'}`;
+            document.getElementById('cfKpiSavingsRate').textContent = `${savingsRate.toFixed(1)}%`;
+            document.getElementById('cfIncomeCountText').textContent = `共 ${incomeCount} 筆收入紀錄`;
+            document.getElementById('cfExpenseCountText').textContent = `共 ${expenseCount} 筆支出紀錄`;
+
+            lucide.createIcons();
+            renderCashFlowCharts(targetYm, monthRecords);
+        }
+
+        function renderCashFlowCharts(targetYm, monthRecords) {
+            // 1. 以選定月份為基準，往前推算近 6 個月的收支趨勢
+            const [baseY, baseM] = targetYm.split('-').map(Number);
+            const months = [];
+            for (let i = 5; i >= 0; i--) {
+                const d = new Date(baseY, baseM - 1 - i, 1);
+                months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+            }
+
+            const incomeSeries = months.map(ym =>
+                appState.cashFlow.filter(c => c.type === 'income' && String(c.date).startsWith(ym)).reduce((s, c) => s + Number(c.amount), 0)
+            );
+            const expenseSeries = months.map(ym =>
+                appState.cashFlow.filter(c => c.type === 'expense' && String(c.date).startsWith(ym)).reduce((s, c) => s + Number(c.amount), 0)
+            );
+            const netSeries = months.map((_, idx) => incomeSeries[idx] - expenseSeries[idx]);
+
+            const ctxTrend = document.getElementById('cashFlowTrendChart').getContext('2d');
+            if (cashFlowTrendChartInstance) cashFlowTrendChartInstance.destroy();
+
+            cashFlowTrendChartInstance = new Chart(ctxTrend, {
+                type: 'bar',
+                data: {
+                    labels: months,
+                    datasets: [
+                        {
+                            type: 'line',
+                            label: '淨現金流',
+                            data: netSeries,
+                            borderColor: '#4f46e5',
+                            backgroundColor: '#4f46e5',
+                            borderWidth: 2.5,
+                            tension: 0.3,
+                            pointRadius: 4
+                        },
+                        {
+                            label: '總收入',
+                            data: incomeSeries,
+                            backgroundColor: 'rgba(16, 185, 129, 0.75)',
+                            borderRadius: 6
+                        },
+                        {
+                            label: '總支出',
+                            data: expenseSeries,
+                            backgroundColor: 'rgba(244, 63, 94, 0.75)',
+                            borderRadius: 6
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8, font: { size: 12 } } },
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => `${ctx.dataset.label}: ${formatCurrency(ctx.parsed.y)}`
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            grid: { color: '#f1f5f9' },
+                            ticks: { callback: v => (v / 1000).toLocaleString() + 'k', font: { size: 11 } }
+                        },
+                        x: { grid: { display: false }, ticks: { font: { size: 11 } } }
+                    }
+                }
+            });
+
+            // 2. 選定月份支出類別佔比圖
+            const expTotals = {};
+            monthRecords.filter(r => r.type === 'expense').forEach(r => {
+                expTotals[r.category] = (expTotals[r.category] || 0) + Number(r.amount);
+            });
+
+            const expLabels = Object.keys(expTotals);
+            const expValues = Object.values(expTotals);
+            const expColors = ['#f43f5e', '#f59e0b', '#6366f1', '#0ea5e9', '#8b5cf6', '#ec4899', '#14b8a6', '#64748b'];
+
+            const ctxExp = document.getElementById('expenseCategoryChart').getContext('2d');
+            if (expenseCategoryChartInstance) expenseCategoryChartInstance.destroy();
+
+            expenseCategoryChartInstance = new Chart(ctxExp, {
+                type: 'doughnut',
+                data: {
+                    labels: expLabels.length ? expLabels : ['本月無支出'],
+                    datasets: [{
+                        data: expValues.length ? expValues : [1],
+                        backgroundColor: expValues.length ? expColors.slice(0, expLabels.length) : ['#e2e8f0'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '66%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            enabled: expValues.length > 0,
+                            callbacks: {
+                                label: ctx => {
+                                    const sum = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                                    const pct = ((ctx.parsed / sum) * 100).toFixed(1);
+                                    return `${ctx.label}: ${formatCurrency(ctx.parsed)} (${pct}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            const expLegend = document.getElementById('expenseLegend');
+            expLegend.innerHTML = '';
+            const totalExpSum = expValues.reduce((a, b) => a + b, 0);
+            expLabels.forEach((lbl, idx) => {
+                const pct = totalExpSum > 0 ? ((expValues[idx] / totalExpSum) * 100).toFixed(1) : 0;
+                expLegend.innerHTML += `
+                    <div class="flex items-center justify-between bg-slate-50 px-2.5 py-1.5 rounded-lg">
+                        <div class="flex items-center space-x-1.5 truncate">
+                            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${expColors[idx % expColors.length]}"></span>
+                            <span class="text-slate-600 truncate">${lbl}</span>
+                        </div>
+                        <span class="font-semibold text-slate-800 ml-1">${pct}%</span>
+                    </div>
+                `;
+            });
+        }
+
+        function openCashFlowModal(type, record = null) {
+            const isIncome = type === 'income';
+            document.getElementById('cfType').value = type;
+            document.getElementById('cfId').value = record ? record.id : '';
+            document.getElementById('cfModalTitle').textContent = record
+                ? (isIncome ? '編輯收入紀錄' : '編輯支出紀錄')
+                : (isIncome ? '記一筆收入' : '記一筆支出');
+
+            const submitBtn = document.getElementById('cfSubmitBtn');
+            submitBtn.className = `px-5 py-2.5 rounded-xl text-sm font-semibold text-white shadow-sm transition ${isIncome ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'}`;
+
+            const catSelect = document.getElementById('cfCategory');
+            catSelect.innerHTML = CATEGORIES[type].map(c => `<option value="${c}">${c}</option>`).join('');
+
+            // 預設日期帶入目前正在檢視的月份（若為本月則帶入今天）
+            const targetYm = appState.selectedCfMonth || getCurrentYearMonth();
+            const todayStr = new Date().toISOString().slice(0, 10);
+            const defaultDate = todayStr.startsWith(targetYm) ? todayStr : `${targetYm}-01`;
+
+            document.getElementById('cfDate').value = record ? record.date : defaultDate;
+            document.getElementById('cfCategory').value = record ? record.category : CATEGORIES[type][0];
+            document.getElementById('cfAmount').value = record ? record.amount : '';
+            document.getElementById('cfNote').value = record ? record.note : '';
+
+            openModal('cashFlowModal');
+        }
+
+        function editCashFlow(id) {
+            const rec = appState.cashFlow.find(c => String(c.id) === String(id));
+            if (rec) openCashFlowModal(rec.type, rec);
+        }
+
+        function deleteCashFlow(id) {
+            appState.cashFlow = appState.cashFlow.filter(c => String(c.id) !== String(id));
+            saveToLocal(true);
+            renderCashFlowDashboard();
+            showToast('收支紀錄已刪除', 'info');
+        }
+
+        function handleCashFlowSubmit(e) {
+            e.preventDefault();
+            const id = document.getElementById('cfId').value;
+            const type = document.getElementById('cfType').value;
+            const date = document.getElementById('cfDate').value;
+            const category = document.getElementById('cfCategory').value;
+            const amount = parseFloat(document.getElementById('cfAmount').value) || 0;
+            const note = document.getElementById('cfNote').value.trim();
+
+            const payload = { id, type, date, category, amount, note };
+
+            if (id) {
+                const idx = appState.cashFlow.findIndex(c => String(c.id) === String(id));
+                if (idx !== -1) appState.cashFlow[idx] = payload;
+                showToast('收支紀錄已更新', 'success');
+            } else {
+                payload.id = 'cf_' + Date.now();
+                appState.cashFlow.push(payload);
+                showToast('已新增收支紀錄', 'success');
+            }
+
+            // 自動切換檢視月份到該筆紀錄所屬的月份
+            if (date && date.length >= 7) {
+                appState.selectedCfMonth = date.slice(0, 7);
+                document.getElementById('cfMonthPicker').value = appState.selectedCfMonth;
+            }
+
+            saveToLocal(true);
+            renderCashFlowDashboard();
+            closeModal('cashFlowModal');
+        }
+
+        // ==================== 資產/負債 表單與自動完成股票清單 ====================
+
+        function openItemModal(type, item = null) {
+            document.getElementById('itemType').value = type;
+            document.getElementById('itemId').value = item ? item.id : '';
+            
+            const isAsset = type === 'asset';
+            document.getElementById('itemModalTitle').textContent = item ? (isAsset ? '編輯資產項目' : '編輯負債項目') : (isAsset ? '新增資產項目' : '新增負債項目');
+            document.getElementById('itemAmountLabel').textContent = isAsset ? '目前市值 (TWD)' : '剩餘負債本金 (TWD)';
+            document.getElementById('interestRateGroup').classList.toggle('hidden', isAsset);
+            
+            const submitBtn = document.getElementById('itemSubmitBtn');
+            submitBtn.className = `px-5 py-2.5 rounded-xl text-sm font-semibold text-white shadow-sm transition ${isAsset ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'}`;
+
+            const catSelect = document.getElementById('itemCategory');
+            catSelect.innerHTML = CATEGORIES[type].map(c => `<option value="${c}">${c}</option>`).join('');
+
+            document.getElementById('itemName').value = item ? item.name : '';
+            document.getElementById('itemCategory').value = item ? item.category : CATEGORIES[type][0];
+            document.getElementById('itemAmount').value = item ? item.amount : '';
+            document.getElementById('itemRate').value = item ? (item.rate || '') : '';
+            document.getElementById('itemNote').value = item ? (item.note || '') : '';
+
+            document.getElementById('stockSearchInput').value = item && item.ticker ? `${item.ticker} ${item.name}` : '';
+            document.getElementById('itemTicker').value = item ? (item.ticker || '') : '';
+            document.getElementById('itemShares').value = item ? (item.shares || '') : '';
+            document.getElementById('itemAvgCost').value = item ? (item.avgCost || '') : '';
+            document.getElementById('itemCurrentPrice').value = item ? (item.currentPrice || '') : '';
+            document.getElementById('stockAutocompleteList').classList.add('hidden');
+
+            updateStockLockBadge(Boolean(item && item.ticker));
+            toggleStockFields();
+            autoCalcStockValue(false);
+            openModal('itemModal');
+        }
+
+        function toggleStockFields() {
+            const type = document.getElementById('itemType').value;
+            const category = document.getElementById('itemCategory').value;
+            const isStock = type === 'asset' && category === '股票 / ETF';
+            document.getElementById('stockFieldsGroup').classList.toggle('hidden', !isStock);
+        }
+
+        function updateStockLockBadge(isLocked) {
+            const badge = document.getElementById('stockSelectedBadge');
+            if (!badge) return;
+            if (isLocked) {
+                badge.textContent = '✓ 已鎖定有效標的';
+                badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800';
+            } else {
+                badge.textContent = '尚未鎖定標的';
+                badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800';
+            }
+        }
+
+        // 即時搜尋過濾股票清單（強制從清單點選，避免打錯代號）
+        function filterStockDropdown() {
+            const inputEl = document.getElementById('stockSearchInput');
+            const listEl = document.getElementById('stockAutocompleteList');
+            const query = inputEl.value.trim().toUpperCase();
+
+            // 一旦使用者重新輸入文字，清除已鎖定代號直到重新點選清單
+            document.getElementById('itemTicker').value = '';
+            updateStockLockBadge(false);
+
+            const matches = appState.stockDirectory.filter(s =>
+                s.ticker.toUpperCase().includes(query) ||
+                s.name.toUpperCase().includes(query)
+            ).slice(0, 40);
+
+            if (matches.length === 0) {
+                listEl.innerHTML = `<div class="p-3 text-slate-400 text-center">找不到相符標的，若為新上市股票請先至「串聯試算表」執行增量同步名錄</div>`;
+            } else {
+                listEl.innerHTML = matches.map(s => `
+                    <button type="button" onclick="selectStockFromDropdown('${escapeHtml(s.ticker)}', '${escapeHtml(s.name)}')" class="w-full text-left px-3 py-2 hover:bg-indigo-50 flex items-center justify-between transition">
+                        <div>
+                            <span class="font-bold text-slate-800">${escapeHtml(s.name)}</span>
+                            <span class="ml-1.5 font-mono text-indigo-600">${escapeHtml(s.ticker)}</span>
+                        </div>
+                        <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">${escapeHtml(s.market)}</span>
+                    </button>
+                `).join('');
+            }
+            listEl.classList.remove('hidden');
+        }
+
+        function selectStockFromDropdown(ticker, name) {
+            document.getElementById('itemTicker').value = ticker;
+            document.getElementById('stockSearchInput').value = `${ticker} ${name}`;
+            document.getElementById('itemName').value = `${name} (${ticker.replace(/^(TW:|US:)/, '')})`;
+            document.getElementById('stockAutocompleteList').classList.add('hidden');
+            updateStockLockBadge(true);
+
+            // 若本機快取已有該股票報價，自動帶入減少 API 請求
+            const cached = appState.quoteCache[ticker.toUpperCase()];
+            if (cached && Number(cached.price) > 0) {
+                document.getElementById('itemCurrentPrice').value = cached.price;
+                autoCalcStockValue(true);
+            }
+        }
+
+        function autoCalcStockValue(updateTotalInput = true) {
+            const shares = parseFloat(document.getElementById('itemShares').value) || 0;
+            const avgCost = parseFloat(document.getElementById('itemAvgCost').value) || 0;
+            const curPrice = parseFloat(document.getElementById('itemCurrentPrice').value) || 0;
+            const previewEl = document.getElementById('stockUnrealizedPreview');
+
+            if (updateTotalInput && shares > 0 && curPrice > 0) {
+                document.getElementById('itemAmount').value = Math.round(shares * curPrice);
+            }
+
+            if (shares > 0 && avgCost > 0 && curPrice > 0) {
+                const totalCost = shares * avgCost;
+                const totalVal = shares * curPrice;
+                const pnl = totalVal - totalCost;
+                const pnlPct = ((pnl / totalCost) * 100).toFixed(1);
+                const sign = pnl >= 0 ? '+' : '';
+                const colorClass = pnl >= 0 ? 'text-emerald-600' : 'text-rose-600';
+                previewEl.innerHTML = `
+                    <span>預估未實現損益：</span>
+                    <span class="font-bold ${colorClass}">${sign}${formatCurrency(pnl)} (${sign}${pnlPct}%)</span>
+                `;
+            } else {
+                previewEl.innerHTML = `
+                    <span>預估未實現損益：</span>
+                    <span class="font-bold text-slate-800">NT$ 0 (0.0%)</span>
+                `;
+            }
+        }
+
+        function editItem(id) {
+            const item = appState.items.find(i => String(i.id) === String(id));
+            if (item) openItemModal(item.type, item);
+        }
+
+        function deleteItem(id) {
+            appState.items = appState.items.filter(i => String(i.id) !== String(id));
+            updateTodaySnapshot();
+            saveToLocal(true);
+            renderAll();
+            showToast('項目已刪除', 'info');
+        }
+
+        function handleItemSubmit(e) {
+            e.preventDefault();
+            const id = document.getElementById('itemId').value;
+            const type = document.getElementById('itemType').value;
+            const name = document.getElementById('itemName').value.trim();
+            const category = document.getElementById('itemCategory').value;
+            const amount = parseFloat(document.getElementById('itemAmount').value) || 0;
+            const rate = document.getElementById('itemRate').value;
+            const note = document.getElementById('itemNote').value.trim();
+
+            const isStock = type === 'asset' && category === '股票 / ETF';
+            const ticker = isStock ? document.getElementById('itemTicker').value.trim().toUpperCase() : '';
+
+            // 強制檢查股票類別必須從下拉清單點選有效代號
+            if (isStock && !ticker) {
+                showToast('請務必從上方搜尋清單點選一檔有效的股票標的！', 'error');
+                filterStockDropdown();
+                return;
+            }
+
+            const shares = isStock ? (parseFloat(document.getElementById('itemShares').value) || '') : '';
+            const avgCost = isStock ? (parseFloat(document.getElementById('itemAvgCost').value) || '') : '';
+            const currentPrice = isStock ? (parseFloat(document.getElementById('itemCurrentPrice').value) || '') : '';
+
+            if (isStock && ticker && Number(currentPrice) > 0) {
+                appState.quoteCache[ticker] = { price: Number(currentPrice), updatedAt: new Date().toISOString() };
+                localStorage.setItem('wealthflow_quote_cache', JSON.stringify(appState.quoteCache));
+            }
+
+            const itemPayload = { id, type, name, category, amount, rate, note, ticker, shares, avgCost, currentPrice };
+
+            if (id) {
+                const idx = appState.items.findIndex(i => String(i.id) === String(id));
+                if (idx !== -1) appState.items[idx] = itemPayload;
+                showToast('項目已更新', 'success');
+            } else {
+                itemPayload.id = 'item_' + Date.now();
+                appState.items.push(itemPayload);
+                showToast('已新增項目', 'success');
+            }
+
+            updateTodaySnapshot();
+            saveToLocal(true);
+            renderAll();
+            closeModal('itemModal');
+        }
+
+        // ==================== 精準按需即時股價更新引擎 (僅查有在資產內的股票) ====================
+        async function refreshStockPrices() {
+            const stockItems = appState.items.filter(i => i.type === 'asset' && i.category === '股票 / ETF' && i.ticker && Number(i.shares) > 0);
+            
+            if (stockItems.length === 0) {
+                showToast('目前資產明細中沒有持有股數 > 0 的股票項目', 'info');
+                return;
+            }
+
+            const refreshIcon = document.getElementById('stockRefreshIcon');
+            refreshIcon.classList.add('animate-spin');
+
+            try {
+                let updatedCount = 0;
+                const tickers = [...new Set(stockItems.map(s => s.ticker.trim().toUpperCase()))];
+
+                if (appState.gasUrl) {
+                    const url = `${appState.gasUrl}?action=quotes&tickers=${encodeURIComponent(tickers.join(','))}&token=${encodeURIComponent(appState.gasToken)}`;
+                    const res = await fetch(url);
+                    const data = await res.json();
+
+                    if (data.status === 'error') {
+                        showToast(data.message || 'API 存取密碼錯誤，請檢查試算表設定', 'error');
+                        return;
+                    }
+
+                    if (data.status === 'success' && data.quotes) {
+                        const nowIso = new Date().toISOString();
+                        stockItems.forEach(item => {
+                            const key = item.ticker.toUpperCase();
+                            const livePrice = Number(data.quotes[key]);
+                            if (livePrice > 0) {
+                                item.currentPrice = livePrice;
+                                item.amount = Math.round(Number(item.shares) * livePrice);
+                                appState.quoteCache[key] = { price: livePrice, updatedAt: nowIso };
+                                updatedCount++;
+                            }
+                        });
+                        localStorage.setItem('wealthflow_quote_cache', JSON.stringify(appState.quoteCache));
+                    }
+                } else {
+                    await new Promise(r => setTimeout(r, 500));
+                    stockItems.forEach(item => {
+                        const basePrice = Number(item.currentPrice) || Number(item.avgCost) || 100;
+                        const fluctuation = 1 + ((Math.random() * 0.024) - 0.01);
+                        const newPrice = Number((basePrice * fluctuation).toFixed(2));
+                        item.currentPrice = newPrice;
+                        item.amount = Math.round(Number(item.shares) * newPrice);
+                        updatedCount++;
+                    });
+                }
+
+                if (updatedCount > 0) {
+                    updateTodaySnapshot();
+                    saveToLocal(true);
+                    renderAll();
+                    const modeTip = appState.gasUrl ? '已精準向 Yahoo Finance 更新持有標的' : '已模擬更新（串聯試算表可抓真實報價）';
+                    showToast(`${modeTip} ${updatedCount} 檔現價與未實現損益！`, 'success');
+                } else {
+                    showToast('未能取得有效報價，請確認 Apps Script 已部署最新版本', 'error');
+                }
+            } catch (err) {
+                console.error('Stock Refresh Error:', err);
+                showToast('更新股價時發生錯誤，請確認 Apps Script 已重新部署最新版本', 'error');
+            } finally {
+                refreshIcon.classList.remove('animate-spin');
+            }
+        }
+
+        // 增量同步全市場台股名錄至試算表與本機快取
+        async function syncStockDirectoryFromCloud() {
+            if (!appState.gasUrl) {
+                showToast('請先輸入並儲存 Google Apps Script 網址與密碼', 'error');
+                return;
+            }
+            const btn = document.getElementById('syncDirBtn');
+            const origText = btn.textContent;
+            btn.textContent = '增量同步中...';
+            btn.disabled = true;
+
+            try {
+                const url = `${appState.gasUrl}?action=syncDirectory&token=${encodeURIComponent(appState.gasToken)}`;
+                const res = await fetch(url);
+                const data = await res.json();
+                if (data.status === 'success' && Array.isArray(data.directory)) {
+                    mergeStockDirectory(data.directory);
+                    showToast(`同步完成！本次新增 ${data.addedCount || 0} 檔新股票，目前共 ${appState.stockDirectory.length} 檔`, 'success');
+                } else {
+                    showToast(data.message || '同步股票名錄失敗', 'error');
+                }
+            } catch (e) {
+                showToast('連線失敗，請確認 Apps Script 已部署最新程式碼', 'error');
+            } finally {
+                btn.textContent = origText;
+                btn.disabled = false;
+            }
+        }
+
+        function updateTodaySnapshot() {
+            const totalAssets = appState.items.filter(i => i.type === 'asset').reduce((sum, i) => sum + Number(i.amount), 0);
+            const totalLiabilities = appState.items.filter(i => i.type === 'liability').reduce((sum, i) => sum + Number(i.amount), 0);
+            const netWorth = totalAssets - totalLiabilities;
+
+            const dateStr = getCurrentYearMonth();
+            const existingIdx = appState.history.findIndex(h => h.date === dateStr);
+            if (existingIdx !== -1) {
+                appState.history[existingIdx] = { date: dateStr, netWorth, assets: totalAssets, liabilities: totalLiabilities };
+            } else {
+                appState.history.push({ date: dateStr, netWorth, assets: totalAssets, liabilities: totalLiabilities });
+            }
+        }
+
+        function recordSnapshotManual() {
+            const totalAssets = appState.items.filter(i => i.type === 'asset').reduce((sum, i) => sum + Number(i.amount), 0);
+            const totalLiabilities = appState.items.filter(i => i.type === 'liability').reduce((sum, i) => sum + Number(i.amount), 0);
+            const netWorth = totalAssets - totalLiabilities;
+
+            const now = new Date();
+            const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+            const existingIdx = appState.history.findIndex(h => h.date === dateStr);
+            if (existingIdx !== -1) {
+                appState.history[existingIdx] = { date: dateStr, netWorth, assets: totalAssets, liabilities: totalLiabilities };
+            } else {
+                appState.history.push({ date: dateStr, netWorth, assets: totalAssets, liabilities: totalLiabilities });
+            }
+
+            saveToLocal(true);
+            renderAll();
+            showToast(`已記錄 ${dateStr} 淨值快照！`, 'success');
+        }
+
+        // ==================== FIRE 目標設定互動 ====================
+
+        function toggleFireMode() {
+            const mode = document.getElementById('fireMode').value;
+            document.getElementById('fireExpenseGroup').classList.toggle('hidden', mode === 'direct');
+            document.getElementById('fireDirectGroup').classList.toggle('hidden', mode !== 'direct');
+            previewFireTarget();
+        }
+
+        function previewFireTarget() {
+            const mode = document.getElementById('fireMode').value;
+            let target = 0;
+            if (mode === 'direct') {
+                target = parseFloat(document.getElementById('fireDirectTarget').value) || 0;
+            } else {
+                const exp = parseFloat(document.getElementById('fireAnnualExpense').value) || 0;
+                const swr = parseFloat(document.getElementById('fireSwr').value) || 4.0;
+                target = swr > 0 ? (exp / (swr / 100)) : 0;
+            }
+            document.getElementById('firePreviewAmount').textContent = formatCurrency(target);
+        }
+
+        function handleFireSubmit(e) {
+            e.preventDefault();
+            appState.fireConfig = {
+                mode: document.getElementById('fireMode').value,
+                annualExpense: parseFloat(document.getElementById('fireAnnualExpense').value) || 800000,
+                swr: parseFloat(document.getElementById('fireSwr').value) || 4.0,
+                directTarget: parseFloat(document.getElementById('fireDirectTarget').value) || 20000000
+            };
+            saveToLocal(true);
+            renderAll();
+            closeModal('fireModal');
+            showToast('FIRE 財富自由目標已更新！', 'success');
+        }
+
+        // ==================== Google 試算表同步引擎 ====================
+
+        function updateSyncBadge(status = 'idle') {
+            const dot = document.getElementById('syncDot');
+            const text = document.getElementById('syncText');
+            const icon = document.getElementById('syncIcon');
+
+            if (!appState.gasUrl) {
+                dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+                text.textContent = '本機離線模式';
+                icon.classList.remove('animate-spin');
+                return;
+            }
+
+            if (status === 'syncing') {
+                dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-ping';
+                text.textContent = '與 Google 試算表同步中...';
+                icon.classList.add('animate-spin');
+            } else if (status === 'error') {
+                dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+                text.textContent = '試算表連線失敗';
+                icon.classList.remove('animate-spin');
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                text.textContent = '已串聯 Google 試算表';
+                icon.classList.remove('animate-spin');
+            }
+        }
+
+        function saveGasUrl() {
+            const url = document.getElementById('gasUrlInput').value.trim();
+            const token = document.getElementById('gasTokenInput').value.trim();
+            if (!url.startsWith('https://script.google.com/')) {
+                showToast('請輸入有效的 Google Apps Script 網址', 'error');
+                return;
+            }
+            if (!token) {
+                showToast('請輸入 API 存取密碼以保護試算表安全', 'error');
+                return;
+            }
+            appState.gasUrl = url;
+            appState.gasToken = token;
+            localStorage.setItem('wealthflow_gas_url', url);
+            localStorage.setItem('wealthflow_gas_token', token);
+            closeModal('gsheetModal');
+            syncWithGoogleSheets(false, true);
+        }
+
+        function clearGasUrl() {
+            appState.gasUrl = '';
+            appState.gasToken = '';
+            localStorage.removeItem('wealthflow_gas_url');
+            localStorage.removeItem('wealthflow_gas_token');
+            document.getElementById('gasUrlInput').value = '';
+            document.getElementById('gasTokenInput').value = '';
+            updateSyncBadge();
+            showToast('已斷開 Google 試算表連線並清除本機密碼', 'info');
+        }
+
+        async function syncWithGoogleSheets(silent = false, pushIfEmpty = false) {
+            if (!appState.gasUrl) {
+                openModal('gsheetModal');
+                return;
+            }
+
+            updateSyncBadge('syncing');
+            try {
+                const fetchUrl = `${appState.gasUrl}?token=${encodeURIComponent(appState.gasToken)}`;
+                const response = await fetch(fetchUrl);
+                const result = await response.json();
+
+                if (result.status === 'error') {
+                    updateSyncBadge('error');
+                    if (!silent) showToast(result.message || 'API 存取密碼錯誤，請重新確認', 'error');
+                    return;
+                }
+
+                if (result.status === 'success') {
+                    if (Array.isArray(result.directory) && result.directory.length > 0) {
+                        mergeStockDirectory(result.directory);
+                    }
+
+                    if ((!result.items || result.items.length === 0) && pushIfEmpty && appState.items.length > 0) {
+                        await pushToGoogleSheets();
+                        if (!silent) showToast('驗證成功！已將本機初始資料上傳至 Google 試算表', 'success');
+                    } else {
+                        if (result.items) appState.items = result.items;
+                        if (result.history && result.history.length > 0) appState.history = result.history;
+                        if (result.cashFlow) appState.cashFlow = result.cashFlow;
+                        if (result.config && result.config.fireConfig) {
+                            try { appState.fireConfig = JSON.parse(result.config.fireConfig); } catch(e) {}
+                        }
+                        saveToLocal(false);
+                        renderAll();
+                        if (!document.getElementById('cashflowView').classList.contains('hidden')) {
+                            renderCashFlowDashboard();
+                        }
+                        if (!silent) showToast('已從 Google 試算表同步最新資料！', 'success');
+                    }
+                    updateSyncBadge('connected');
+                } else {
+                    throw new Error('Invalid response');
+                }
+            } catch (error) {
+                console.error('Sync Error:', error);
+                updateSyncBadge('error');
+                if (!silent) showToast('無法連線至 Google 試算表，請檢查網址與權限設定', 'error');
+            }
+        }
+
+        async function pushToGoogleSheets() {
+            if (!appState.gasUrl) return;
+            updateSyncBadge('syncing');
+            try {
+                await fetch(appState.gasUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        token: appState.gasToken,
+                        items: appState.items,
+                        history: appState.history,
+                        cashFlow: appState.cashFlow,
+                        fireConfig: appState.fireConfig
+                    })
+                });
+                updateSyncBadge('connected');
+            } catch (error) {
+                console.error('Push Error:', error);
+                updateSyncBadge('error');
+            }
+        }
+
+        function copyGasCode() {
+            const codeText = document.getElementById('gasCodeBlock').textContent;
+            const textarea = document.createElement('textarea');
+            textarea.value = codeText;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+
+            const btnText = document.getElementById('copyBtnText');
+            btnText.textContent = '已複製！';
+            showToast('Apps Script 程式碼已複製到剪貼簿', 'success');
+            setTimeout(() => { btnText.textContent = '複製程式碼'; }, 2000);
+        }
+
+        function openModal(id) {
+            if (id === 'fireModal') {
+                document.getElementById('fireMode').value = appState.fireConfig.mode;
+                document.getElementById('fireAnnualExpense').value = appState.fireConfig.annualExpense;
+                document.getElementById('fireSwr').value = appState.fireConfig.swr;
+                document.getElementById('fireDirectTarget').value = appState.fireConfig.directTarget;
+                toggleFireMode();
+            }
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str).replace(/[&<>"']/g, function(m) {
+                return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m];
+            });
+        }
+
+        // 點擊外部自動關閉股票搜尋下拉選單
+        document.addEventListener('click', function(e) {
+            const searchInput = document.getElementById('stockSearchInput');
+            const listEl = document.getElementById('stockAutocompleteList');
+            if (searchInput && listEl && !searchInput.contains(e.target) && !listEl.contains(e.target)) {
+                listEl.classList.add('hidden');
+            }
+        });
+
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
