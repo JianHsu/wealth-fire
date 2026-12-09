@@ -3,6 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
     <title>WealthFlow FIRE - 個人資產負債與財富自由儀表板</title>
     <!-- 引入 Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -49,7 +52,7 @@
                     <div>
                         <span class="font-bold text-xl tracking-tight text-slate-900">WealthFlow</span>
                         <span class="hidden sm:inline-block ml-2 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">FIRE 財富自由版</span>
-                        <span id="appVersionBadge" class="ml-1.5 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200/80">v1.5.0</span>
+                        <button onclick="forceHardReload()" id="appVersionBadge" title="點擊強制清除快取並重新載入最新版" class="ml-1.5 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-100 hover:bg-brand-50 hover:text-brand-600 text-slate-500 border border-slate-200/80 transition active:scale-95">v1.5.1</button>
                     </div>
                 </div>
 
@@ -718,7 +721,17 @@ function sheetToObjects(sheet) {
     <!-- ==================== JavaScript 核心邏輯 ==================== -->
     <script>
         // 應用程式版本號 (每次改版更新時遞增)
-        const APP_VERSION = 'v1.5.0';
+        const APP_VERSION = 'v1.5.1';
+
+        // 強制破除手機瀏覽器快取並重新整理 (保留 localStorage 設定)
+        function forceHardReload() {
+            showToast('正在強制向伺服器重新載入最新版本...', 'info');
+            const url = new URL(window.location.href);
+            url.searchParams.set('t', Date.now());
+            setTimeout(() => {
+                window.location.replace(url.toString());
+            }, 400);
+        }
 
         // 初始化圖示
         lucide.createIcons();
