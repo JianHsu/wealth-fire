@@ -52,7 +52,7 @@
                     <div>
                         <span class="font-bold text-lg sm:text-xl tracking-tight text-slate-900">WealthFlow</span>
                         <span class="hidden md:inline-block ml-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">FIRE 財富自由版</span>
-                        <button onclick="forceHardReload()" id="appVersionBadge" title="點擊強制清除快取並重新載入最新版" class="ml-1 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-100 hover:bg-brand-50 hover:text-brand-600 text-slate-500 border border-slate-200/80 transition active:scale-95">v2.0.0</button>
+                        <button onclick="forceHardReload()" id="appVersionBadge" title="點擊強制清除快取並重新載入最新版" class="ml-1 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-100 hover:bg-brand-50 hover:text-brand-600 text-slate-500 border border-slate-200/80 transition active:scale-95">v2.0.1</button>
                     </div>
                 </div>
 
@@ -980,7 +980,7 @@ function sheetToObjects(sheet) {
     <!-- ==================== JavaScript 核心邏輯 ==================== -->
     <script>
         // 應用程式版本號 (每次改版更新時遞增)
-        const APP_VERSION = 'v2.0.0';
+        const APP_VERSION = 'v2.0.1';
 
         // 強制破除手機瀏覽器快取並重新整理 (保留 localStorage 設定)
         function forceHardReload() {
@@ -2085,7 +2085,9 @@ function sheetToObjects(sheet) {
                 console.error('Stock Refresh Error:', err);
                 showToast('更新股價時發生錯誤，請確認 Apps Script 已重新部署最新版本', 'error');
             } finally {
-                refreshIcon.classList.remove('animate-spin');
+                // renderAll() 執行 lucide.createIcons() 後會重新生成 SVG，需重新抓取最新 DOM 節點移除旋轉動畫
+                const currentRefreshIcon = document.getElementById('stockRefreshIcon');
+                if (currentRefreshIcon) currentRefreshIcon.classList.remove('animate-spin');
             }
         }
 
