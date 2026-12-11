@@ -52,7 +52,7 @@
                     <div>
                         <span class="font-bold text-lg sm:text-xl tracking-tight text-slate-900">WealthFlow</span>
                         <span class="hidden md:inline-block ml-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">FIRE 財富自由版</span>
-                        <button onclick="forceHardReload()" id="appVersionBadge" title="點擊強制清除快取並重新載入最新版" class="ml-1 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-100 hover:bg-brand-50 hover:text-brand-600 text-slate-500 border border-slate-200/80 transition active:scale-95">v2.0.1</button>
+                        <button onclick="forceHardReload()" id="appVersionBadge" title="點擊強制清除快取並重新載入最新版" class="ml-1 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-100 hover:bg-brand-50 hover:text-brand-600 text-slate-500 border border-slate-200/80 transition active:scale-95">v2.1.0</button>
                     </div>
                 </div>
 
@@ -313,34 +313,42 @@
 
         <!-- ==================== 分頁 2：現金流收支記帳儀表板 ==================== -->
         <div id="cashflowView" class="hidden space-y-6 sm:space-y-8">
-            <!-- 月份切換控制器橫幅 -->
-            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div class="flex items-center space-x-3">
-                    <div class="p-2.5 bg-brand-50 text-brand-600 rounded-xl">
-                        <i data-lucide="calendar" class="w-5 h-5"></i>
+            <!-- 最上方：近 6 個月平均現金流指標卡片 -->
+            <div class="bg-gradient-to-r from-indigo-900 via-slate-900 to-slate-800 text-white rounded-2xl p-5 sm:p-6 shadow-md">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <div class="flex items-center space-x-2.5">
+                        <div class="p-2 bg-white/10 text-amber-400 rounded-xl">
+                            <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-base sm:text-lg text-white">近 6 個月平均現金流總覽</h3>
+                            <p id="cfAvgRangeLabel" class="text-xs text-slate-300">統計區間：載入中...</p>
+                        </div>
                     </div>
-                    <div>
-                        <h3 class="font-bold text-slate-900 text-base">月份收支帳本篩選</h3>
-                        <p class="text-xs text-slate-500">切換不同月份以檢視當月收入、支出明細與儲蓄率</p>
-                    </div>
+                    <span class="text-xs px-2.5 py-1 rounded-full bg-white/10 text-indigo-200 self-start sm:self-auto">長期月均儲蓄能力評估</span>
                 </div>
 
-                <!-- 上一個月 / 月份選擇器 / 下一個月 -->
-                <div class="flex items-center justify-between sm:justify-end space-x-2">
-                    <button onclick="changeCashFlowMonth(-1)" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition active:scale-95" title="上一個月">
-                        <i data-lucide="chevron-left" class="w-4 h-4"></i>
-                    </button>
-                    <input type="month" id="cfMonthPicker" onchange="onCashFlowMonthChange()" class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-bold text-slate-800 bg-white focus:ring-2 focus:ring-brand-500 outline-none">
-                    <button onclick="changeCashFlowMonth(1)" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition active:scale-95" title="下一個月">
-                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
-                    </button>
-                    <button onclick="resetCashFlowToCurrentMonth()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-brand-50 text-brand-700 hover:bg-brand-100 transition">
-                        本月
-                    </button>
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                    <div class="bg-white/10 backdrop-blur-sm rounded-xl p-3.5 sm:p-4 border border-white/10">
+                        <p class="text-xs text-slate-300">近 6 月平均收入</p>
+                        <p id="cfAvgIncome" class="text-lg sm:text-2xl font-bold text-emerald-400 mt-1">NT$ 0</p>
+                    </div>
+                    <div class="bg-white/10 backdrop-blur-sm rounded-xl p-3.5 sm:p-4 border border-white/10">
+                        <p class="text-xs text-slate-300">近 6 月平均支出</p>
+                        <p id="cfAvgExpense" class="text-lg sm:text-2xl font-bold text-rose-400 mt-1">NT$ 0</p>
+                    </div>
+                    <div class="bg-white/10 backdrop-blur-sm rounded-xl p-3.5 sm:p-4 border border-white/10">
+                        <p class="text-xs text-slate-300">近 6 月平均淨現金流</p>
+                        <p id="cfAvgNet" class="text-lg sm:text-2xl font-bold text-amber-300 mt-1">NT$ 0</p>
+                    </div>
+                    <div class="bg-white/10 backdrop-blur-sm rounded-xl p-3.5 sm:p-4 border border-white/10">
+                        <p class="text-xs text-slate-300">近 6 月平均儲蓄率</p>
+                        <p id="cfAvgSavingsRate" class="text-lg sm:text-2xl font-bold text-sky-300 mt-1">0.0%</p>
+                    </div>
                 </div>
             </div>
 
-            <!-- 現金流 4 大 KPI 卡片 -->
+            <!-- 選定月份 4 大 KPI 卡片 -->
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                 <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
                     <div class="flex justify-between items-start">
@@ -381,17 +389,17 @@
                     <p class="mt-4 text-xs text-slate-500">可投入 FIRE 資產之自由資金</p>
                 </div>
 
-                <div class="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-6 shadow-md">
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
                     <div class="flex justify-between items-start">
                         <div>
-                            <p class="text-sm font-medium text-slate-300"><span class="cf-month-label">本月</span>儲蓄率 (Savings Rate)</p>
-                            <h2 id="cfKpiSavingsRate" class="text-3xl font-bold text-amber-400 mt-2">0.0%</h2>
+                            <p class="text-sm font-medium text-slate-500"><span class="cf-month-label">本月</span>儲蓄率 (Savings Rate)</p>
+                            <h2 id="cfKpiSavingsRate" class="text-2xl sm:text-3xl font-bold text-amber-600 mt-2">0.0%</h2>
                         </div>
-                        <div class="p-3 bg-white/10 text-amber-400 rounded-xl">
+                        <div class="p-3 bg-amber-50 text-amber-600 rounded-xl">
                             <i data-lucide="percent" class="w-6 h-6"></i>
                         </div>
                     </div>
-                    <p class="mt-4 text-xs text-slate-300">FIRE 建議目標：維持 <strong class="text-white">40% 以上</strong></p>
+                    <p class="mt-4 text-xs text-slate-500">FIRE 建議目標：維持 <strong class="text-slate-700">40% 以上</strong></p>
                 </div>
             </div>
 
@@ -421,8 +429,28 @@
                 </div>
             </div>
 
-            <!-- 選定月份收入與支出明細表 -->
+            <!-- 選定月份收入與支出明細表（月份切換控制器已下移至此明細上方） -->
             <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                <!-- 月份切換控制器橫幅 -->
+                <div class="bg-slate-50/90 px-5 py-3.5 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-center space-x-2 text-slate-700">
+                        <i data-lucide="calendar" class="w-4 h-4 text-brand-600"></i>
+                        <span class="text-xs sm:text-sm font-bold">切換檢視月份：</span>
+                    </div>
+                    <div class="flex items-center justify-between sm:justify-end space-x-2">
+                        <button onclick="changeCashFlowMonth(-1)" class="p-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 transition active:scale-95" title="上一個月">
+                            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                        </button>
+                        <input type="month" id="cfMonthPicker" onchange="onCashFlowMonthChange()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-800 bg-white focus:ring-2 focus:ring-brand-500 outline-none">
+                        <button onclick="changeCashFlowMonth(1)" class="p-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 transition active:scale-95" title="下一個月">
+                            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="resetCashFlowToCurrentMonth()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-brand-600 text-white hover:bg-brand-700 transition">
+                            回本月
+                        </button>
+                    </div>
+                </div>
+
                 <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div class="flex items-center space-x-2.5">
                         <span class="w-3 h-3 rounded-full bg-brand-600"></span>
@@ -581,8 +609,8 @@
                 </div>
 
                 <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1">項目說明 / 備註</label>
-                    <input type="text" id="cfNote" required placeholder="例如：本薪入帳、0050 股息、午餐、房貸扣款" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                    <label class="block text-sm font-medium text-slate-700 mb-1">項目說明 / 備註 <span class="text-xs text-slate-400 font-normal">(選填，可留空)</span></label>
+                    <input type="text" id="cfNote" placeholder="例如：本薪入帳、0050 股息、午餐（留空則顯示類別名稱）" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
                 </div>
 
                 <div class="pt-3 flex justify-end space-x-3 pb-2 sm:pb-0">
@@ -959,7 +987,13 @@ function sheetToObjects(sheet) {
   const headers = data[0];
   return data.slice(1).map(row => {
     let obj = {};
-    headers.forEach((h, idx) => obj[h] = row[idx]);
+    headers.forEach((h, idx) => {
+      let val = row[idx];
+      if (val instanceof Date) {
+        val = Utilities.formatDate(val, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+      }
+      obj[h] = val;
+    });
     return obj;
   });
 }</pre>
@@ -980,7 +1014,7 @@ function sheetToObjects(sheet) {
     <!-- ==================== JavaScript 核心邏輯 ==================== -->
     <script>
         // 應用程式版本號 (每次改版更新時遞增)
-        const APP_VERSION = 'v2.0.1';
+        const APP_VERSION = 'v2.1.0';
 
         // 強制破除手機瀏覽器快取並重新整理 (保留 localStorage 設定)
         function forceHardReload() {
@@ -1090,6 +1124,24 @@ function sheetToObjects(sheet) {
         let cashFlowTrendChartInstance = null;
         let expenseCategoryChartInstance = null;
 
+        // 統一日期格式化：無論來自字串或 ISO 時間戳，皆純粹輸出 YYYY-MM-DD（去除時分秒）
+        function formatDateYMD(rawDate) {
+            if (!rawDate) return '';
+            const str = String(rawDate).trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+            if (str.includes('T')) {
+                const parsed = new Date(str);
+                if (!isNaN(parsed.getTime())) {
+                    const y = parsed.getFullYear();
+                    const m = String(parsed.getMonth() + 1).padStart(2, '0');
+                    const d = String(parsed.getDate()).padStart(2, '0');
+                    return `${y}-${m}-${d}`;
+                }
+                return str.split('T')[0];
+            }
+            return str.slice(0, 10);
+        }
+
         // 取得當前月份 YYYY-MM
         function getCurrentYearMonth() {
             const now = new Date();
@@ -1186,7 +1238,10 @@ function sheetToObjects(sheet) {
                     const parsed = JSON.parse(savedData);
                     appState.items = parsed.items || [];
                     appState.history = parsed.history || [];
-                    appState.cashFlow = parsed.cashFlow || DEFAULT_DATA.cashFlow;
+                    appState.cashFlow = (parsed.cashFlow || DEFAULT_DATA.cashFlow).map(c => ({
+                        ...c,
+                        date: formatDateYMD(c.date)
+                    }));
                     appState.fireConfig = parsed.fireConfig || DEFAULT_DATA.fireConfig;
                 } catch (e) {
                     appState = { ...appState, ...DEFAULT_DATA };
@@ -1557,10 +1612,10 @@ function sheetToObjects(sheet) {
                 el.textContent = targetYm === getCurrentYearMonth() ? '本月' : `${targetYm} `;
             });
 
-            // 篩選出該月份的收支明細（依日期新到舊排序）
+            // 篩選出該月份的收支明細（統一格式化為 YYYY-MM-DD 並依日期新到舊排序）
             const monthRecords = appState.cashFlow
-                .filter(c => String(c.date || '').startsWith(targetYm))
-                .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+                .filter(c => formatDateYMD(c.date).startsWith(targetYm))
+                .sort((a, b) => formatDateYMD(b.date).localeCompare(formatDateYMD(a.date)));
 
             let totalIncome = 0;
             let totalExpense = 0;
@@ -1573,6 +1628,9 @@ function sheetToObjects(sheet) {
             monthRecords.forEach(rec => {
                 const amt = Number(rec.amount) || 0;
                 const isIncome = rec.type === 'income';
+                const displayDate = formatDateYMD(rec.date);
+                const displayNote = (rec.note && String(rec.note).trim()) ? String(rec.note).trim() : rec.category;
+
                 if (isIncome) {
                     totalIncome += amt;
                     incomeCount++;
@@ -1589,13 +1647,13 @@ function sheetToObjects(sheet) {
 
                 tbody.innerHTML += `
                     <tr class="hover:bg-slate-50/80 transition">
-                        <td class="py-3.5 pr-2 font-mono text-xs text-slate-500 whitespace-nowrap">${escapeHtml(rec.date)}</td>
+                        <td class="py-3.5 pr-2 font-mono text-xs text-slate-500 whitespace-nowrap">${escapeHtml(displayDate)}</td>
                         <td class="py-3.5 pr-2 whitespace-nowrap">
                             <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium border ${badgeClass}">
                                 ${escapeHtml(rec.category)}
                             </span>
                         </td>
-                        <td class="py-3.5 pr-2 font-medium text-slate-800">${escapeHtml(rec.note)}</td>
+                        <td class="py-3.5 pr-2 font-medium text-slate-800">${escapeHtml(displayNote)}</td>
                         <td class="py-3.5 text-right font-bold whitespace-nowrap ${amtClass}">
                             ${sign}${formatCurrency(amt)}
                         </td>
@@ -1629,7 +1687,7 @@ function sheetToObjects(sheet) {
         }
 
         function renderCashFlowCharts(targetYm, monthRecords) {
-            // 1. 以選定月份為基準，往前推算近 6 個月的收支趨勢
+            // 1. 以選定月份為基準，往前推算近 6 個月的收支趨勢與 6 個月平均指標
             const [baseY, baseM] = targetYm.split('-').map(Number);
             const months = [];
             for (let i = 5; i >= 0; i--) {
@@ -1638,12 +1696,28 @@ function sheetToObjects(sheet) {
             }
 
             const incomeSeries = months.map(ym =>
-                appState.cashFlow.filter(c => c.type === 'income' && String(c.date).startsWith(ym)).reduce((s, c) => s + Number(c.amount), 0)
+                appState.cashFlow.filter(c => c.type === 'income' && formatDateYMD(c.date).startsWith(ym)).reduce((s, c) => s + Number(c.amount), 0)
             );
             const expenseSeries = months.map(ym =>
-                appState.cashFlow.filter(c => c.type === 'expense' && String(c.date).startsWith(ym)).reduce((s, c) => s + Number(c.amount), 0)
+                appState.cashFlow.filter(c => c.type === 'expense' && formatDateYMD(c.date).startsWith(ym)).reduce((s, c) => s + Number(c.amount), 0)
             );
             const netSeries = months.map((_, idx) => incomeSeries[idx] - expenseSeries[idx]);
+
+            // 更新最上方「近 6 個月平均現金流」卡片數據（依實際有記帳的月份數或 6 個月計算）
+            const activeMonthCount = months.filter((_, idx) => incomeSeries[idx] > 0 || expenseSeries[idx] > 0).length || 6;
+            const sum6Income = incomeSeries.reduce((a, b) => a + b, 0);
+            const sum6Expense = expenseSeries.reduce((a, b) => a + b, 0);
+            const avgIncome = sum6Income / activeMonthCount;
+            const avgExpense = sum6Expense / activeMonthCount;
+            const avgNet = avgIncome - avgExpense;
+            const avgSavingsRate = avgIncome > 0 ? ((avgNet / avgIncome) * 100) : 0;
+
+            document.getElementById('cfAvgRangeLabel').textContent = `統計區間：${months[0]} ~ ${months[5]}（依有紀錄之 ${activeMonthCount} 個月計算月均）`;
+            document.getElementById('cfAvgIncome').textContent = formatCurrency(avgIncome);
+            document.getElementById('cfAvgExpense').textContent = formatCurrency(avgExpense);
+            document.getElementById('cfAvgNet').textContent = formatCurrency(avgNet);
+            document.getElementById('cfAvgNet').className = `text-lg sm:text-2xl font-bold mt-1 ${avgNet >= 0 ? 'text-amber-300' : 'text-rose-400'}`;
+            document.getElementById('cfAvgSavingsRate').textContent = `${avgSavingsRate.toFixed(1)}%`;
 
             const ctxTrend = document.getElementById('cashFlowTrendChart').getContext('2d');
             if (cashFlowTrendChartInstance) cashFlowTrendChartInstance.destroy();
@@ -1778,10 +1852,10 @@ function sheetToObjects(sheet) {
             const todayStr = new Date().toISOString().slice(0, 10);
             const defaultDate = todayStr.startsWith(targetYm) ? todayStr : `${targetYm}-01`;
 
-            document.getElementById('cfDate').value = record ? record.date : defaultDate;
+            document.getElementById('cfDate').value = record ? formatDateYMD(record.date) : defaultDate;
             document.getElementById('cfCategory').value = record ? record.category : CATEGORIES[type][0];
             document.getElementById('cfAmount').value = record ? record.amount : '';
-            document.getElementById('cfNote').value = record ? record.note : '';
+            document.getElementById('cfNote').value = record ? (record.note || '') : '';
 
             openModal('cashFlowModal');
         }
@@ -1802,7 +1876,7 @@ function sheetToObjects(sheet) {
             e.preventDefault();
             const id = document.getElementById('cfId').value;
             const type = document.getElementById('cfType').value;
-            const date = document.getElementById('cfDate').value;
+            const date = formatDateYMD(document.getElementById('cfDate').value);
             const category = document.getElementById('cfCategory').value;
             const amount = parseFloat(document.getElementById('cfAmount').value) || 0;
             const note = document.getElementById('cfNote').value.trim();
@@ -2030,7 +2104,7 @@ function sheetToObjects(sheet) {
             }
 
             const refreshIcon = document.getElementById('stockRefreshIcon');
-            refreshIcon.classList.add('animate-spin');
+            if (refreshIcon) refreshIcon.classList.add('animate-spin');
 
             try {
                 let updatedCount = 0;
@@ -2085,7 +2159,6 @@ function sheetToObjects(sheet) {
                 console.error('Stock Refresh Error:', err);
                 showToast('更新股價時發生錯誤，請確認 Apps Script 已重新部署最新版本', 'error');
             } finally {
-                // renderAll() 執行 lucide.createIcons() 後會重新生成 SVG，需重新抓取最新 DOM 節點移除旋轉動畫
                 const currentRefreshIcon = document.getElementById('stockRefreshIcon');
                 if (currentRefreshIcon) currentRefreshIcon.classList.remove('animate-spin');
             }
@@ -2200,22 +2273,22 @@ function sheetToObjects(sheet) {
             if (!appState.gasUrl) {
                 dot.className = 'w-2 h-2 rounded-full bg-slate-400';
                 text.textContent = '本機離線模式';
-                icon.classList.remove('animate-spin');
+                if (icon) icon.classList.remove('animate-spin');
                 return;
             }
 
             if (status === 'syncing') {
                 dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-ping';
                 text.textContent = '與 Google 試算表同步中...';
-                icon.classList.add('animate-spin');
+                if (icon) icon.classList.add('animate-spin');
             } else if (status === 'error') {
                 dot.className = 'w-2 h-2 rounded-full bg-rose-500';
                 text.textContent = '試算表連線失敗';
-                icon.classList.remove('animate-spin');
+                if (icon) icon.classList.remove('animate-spin');
             } else {
                 dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
                 text.textContent = '已串聯 Google 試算表';
-                icon.classList.remove('animate-spin');
+                if (icon) icon.classList.remove('animate-spin');
             }
         }
 
@@ -2278,7 +2351,12 @@ function sheetToObjects(sheet) {
                     } else {
                         if (result.items) appState.items = result.items;
                         if (result.history && result.history.length > 0) appState.history = result.history;
-                        if (result.cashFlow) appState.cashFlow = result.cashFlow;
+                        if (result.cashFlow) {
+                            appState.cashFlow = result.cashFlow.map(c => ({
+                                ...c,
+                                date: formatDateYMD(c.date)
+                            }));
+                        }
                         if (result.config && result.config.fireConfig) {
                             try { appState.fireConfig = JSON.parse(result.config.fireConfig); } catch(e) {}
                         }
