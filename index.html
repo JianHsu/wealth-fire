@@ -52,7 +52,7 @@
                     <div>
                         <span class="font-bold text-lg sm:text-xl tracking-tight text-slate-900">WealthFlow</span>
                         <span class="hidden md:inline-block ml-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">FIRE 財富自由版</span>
-                        <button onclick="forceHardReload()" id="appVersionBadge" title="點擊強制清除快取並重新載入最新版" class="ml-1 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-100 hover:bg-brand-50 hover:text-brand-600 text-slate-500 border border-slate-200/80 transition active:scale-95">v2.1.0</button>
+                        <button onclick="forceHardReload()" id="appVersionBadge" title="點擊強制清除快取並重新載入最新版" class="ml-1 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-100 hover:bg-brand-50 hover:text-brand-600 text-slate-500 border border-slate-200/80 transition active:scale-95">v2.2.0</button>
                     </div>
                 </div>
 
@@ -321,34 +321,38 @@
                             <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
                         </div>
                         <div>
-                            <h3 class="font-bold text-base sm:text-lg text-white">近 6 個月平均現金流總覽</h3>
+                            <h3 class="font-bold text-base sm:text-lg text-white">近 6 個月平均現金流與儲蓄率總覽</h3>
                             <p id="cfAvgRangeLabel" class="text-xs text-slate-300">統計區間：載入中...</p>
                         </div>
                     </div>
-                    <span class="text-xs px-2.5 py-1 rounded-full bg-white/10 text-indigo-200 self-start sm:self-auto">長期月均儲蓄能力評估</span>
+                    <span class="text-xs px-2.5 py-1 rounded-full bg-white/10 text-indigo-200 self-start sm:self-auto">定期定額計入真實儲蓄</span>
                 </div>
 
-                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                    <div class="bg-white/10 backdrop-blur-sm rounded-xl p-3.5 sm:p-4 border border-white/10">
+                <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+                    <div class="bg-white/10 backdrop-blur-sm rounded-xl p-3.5 border border-white/10">
                         <p class="text-xs text-slate-300">近 6 月平均收入</p>
-                        <p id="cfAvgIncome" class="text-lg sm:text-2xl font-bold text-emerald-400 mt-1">NT$ 0</p>
+                        <p id="cfAvgIncome" class="text-base sm:text-xl font-bold text-emerald-400 mt-1">NT$ 0</p>
                     </div>
-                    <div class="bg-white/10 backdrop-blur-sm rounded-xl p-3.5 sm:p-4 border border-white/10">
-                        <p class="text-xs text-slate-300">近 6 月平均支出</p>
-                        <p id="cfAvgExpense" class="text-lg sm:text-2xl font-bold text-rose-400 mt-1">NT$ 0</p>
+                    <div class="bg-white/10 backdrop-blur-sm rounded-xl p-3.5 border border-white/10">
+                        <p class="text-xs text-slate-300">近 6 月平均生活支出</p>
+                        <p id="cfAvgExpense" class="text-base sm:text-xl font-bold text-rose-400 mt-1">NT$ 0</p>
                     </div>
-                    <div class="bg-white/10 backdrop-blur-sm rounded-xl p-3.5 sm:p-4 border border-white/10">
-                        <p class="text-xs text-slate-300">近 6 月平均淨現金流</p>
-                        <p id="cfAvgNet" class="text-lg sm:text-2xl font-bold text-amber-300 mt-1">NT$ 0</p>
+                    <div class="bg-white/10 backdrop-blur-sm rounded-xl p-3.5 border border-white/10">
+                        <p class="text-xs text-slate-300">近 6 月平均定期定額</p>
+                        <p id="cfAvgInvest" class="text-base sm:text-xl font-bold text-indigo-300 mt-1">NT$ 0</p>
                     </div>
-                    <div class="bg-white/10 backdrop-blur-sm rounded-xl p-3.5 sm:p-4 border border-white/10">
-                        <p class="text-xs text-slate-300">近 6 月平均儲蓄率</p>
-                        <p id="cfAvgSavingsRate" class="text-lg sm:text-2xl font-bold text-sky-300 mt-1">0.0%</p>
+                    <div class="bg-white/10 backdrop-blur-sm rounded-xl p-3.5 border border-white/10">
+                        <p class="text-xs text-slate-300">平均戶頭剩餘現金流</p>
+                        <p id="cfAvgFreeCash" class="text-base sm:text-xl font-bold text-amber-300 mt-1">NT$ 0</p>
+                    </div>
+                    <div class="col-span-2 lg:col-span-1 bg-white/10 backdrop-blur-sm rounded-xl p-3.5 border border-white/10">
+                        <p class="text-xs text-slate-300">平均真實儲蓄率</p>
+                        <p id="cfAvgSavingsRate" class="text-base sm:text-xl font-bold text-sky-300 mt-1">0.0%</p>
                     </div>
                 </div>
             </div>
 
-            <!-- 選定月份 4 大 KPI 卡片 -->
+            <!-- 選定月份 4 大 KPI 卡片 (雙視角：真實儲蓄 vs 戶頭可用現金流) -->
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                 <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
                     <div class="flex justify-between items-start">
@@ -366,50 +370,50 @@
                 <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
                     <div class="flex justify-between items-start">
                         <div>
-                            <p class="text-sm font-medium text-slate-500"><span class="cf-month-label">本月</span>總支出</p>
+                            <p class="text-sm font-medium text-slate-500"><span class="cf-month-label">本月</span>純生活支出</p>
                             <h2 id="cfKpiExpense" class="text-2xl sm:text-3xl font-bold text-rose-600 mt-2">NT$ 0</h2>
                         </div>
                         <div class="p-3 bg-rose-50 text-rose-600 rounded-xl">
                             <i data-lucide="arrow-up-right" class="w-6 h-6"></i>
                         </div>
                     </div>
-                    <p id="cfExpenseCountText" class="mt-4 text-xs text-slate-500">共 0 筆支出紀錄</p>
+                    <p id="cfExpenseCountText" class="mt-4 text-xs text-slate-500">不含定期定額買股 (共 0 筆)</p>
                 </div>
 
                 <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
                     <div class="flex justify-between items-start">
                         <div>
-                            <p class="text-sm font-medium text-slate-500"><span class="cf-month-label">本月</span>淨現金流 (結餘)</p>
-                            <h2 id="cfKpiNet" class="text-2xl sm:text-3xl font-bold text-brand-600 mt-2">NT$ 0</h2>
+                            <p class="text-sm font-medium text-slate-500"><span class="cf-month-label">本月</span>定期定額 & 戶頭餘額</p>
+                            <h2 id="cfKpiInvest" class="text-2xl sm:text-3xl font-bold text-indigo-600 mt-2">NT$ 0</h2>
                         </div>
-                        <div class="p-3 bg-brand-50 text-brand-600 rounded-xl">
-                            <i data-lucide="piggy-bank" class="w-6 h-6"></i>
+                        <div class="p-3 bg-indigo-50 text-indigo-600 rounded-xl">
+                            <i data-lucide="repeat" class="w-6 h-6"></i>
                         </div>
                     </div>
-                    <p class="mt-4 text-xs text-slate-500">可投入 FIRE 資產之自由資金</p>
+                    <p id="cfFreeCashText" class="mt-4 text-xs text-slate-500">扣投資後戶頭淨增減：<strong class="text-slate-700">NT$ 0</strong></p>
                 </div>
 
                 <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
                     <div class="flex justify-between items-start">
                         <div>
-                            <p class="text-sm font-medium text-slate-500"><span class="cf-month-label">本月</span>儲蓄率 (Savings Rate)</p>
+                            <p class="text-sm font-medium text-slate-500"><span class="cf-month-label">本月</span>真實儲蓄率</p>
                             <h2 id="cfKpiSavingsRate" class="text-2xl sm:text-3xl font-bold text-amber-600 mt-2">0.0%</h2>
                         </div>
                         <div class="p-3 bg-amber-50 text-amber-600 rounded-xl">
-                            <i data-lucide="percent" class="w-6 h-6"></i>
+                            <i data-lucide="piggy-bank" class="w-6 h-6"></i>
                         </div>
                     </div>
-                    <p class="mt-4 text-xs text-slate-500">FIRE 建議目標：維持 <strong class="text-slate-700">40% 以上</strong></p>
+                    <p id="cfTotalSavingsText" class="mt-4 text-xs text-slate-500">總儲蓄 (活存+投資)：<strong class="text-slate-700">NT$ 0</strong></p>
                 </div>
             </div>
 
             <!-- 現金流雙圖表分析 -->
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <!-- 近 6 個月收支趨勢圖 -->
+                <!-- 近 6 個月收支與投資趨勢圖 -->
                 <div class="lg:col-span-2 bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
                     <div class="mb-4">
-                        <h3 class="text-lg font-bold text-slate-900">近 6 個月收支與淨現金流趨勢</h3>
-                        <p class="text-xs text-slate-500">跨月份比較收入、支出與每月淨儲蓄變化</p>
+                        <h3 class="text-lg font-bold text-slate-900">近 6 個月收入、生活支出與定期定額趨勢</h3>
+                        <p class="text-xs text-slate-500">紫線為「真實總儲蓄 (收入 - 生活支出)」，包含定期定額投入與銀行活存增加</p>
                     </div>
                     <div class="relative h-72 w-full">
                         <canvas id="cashFlowTrendChart"></canvas>
@@ -419,8 +423,8 @@
                 <!-- 選定月份支出類別佔比圖 -->
                 <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 flex flex-col justify-between">
                     <div>
-                        <h3 class="text-lg font-bold text-slate-900"><span class="cf-month-label">本月</span>支出類別分佈</h3>
-                        <p class="text-xs text-slate-500 mb-4">掌握當月主要開銷去向</p>
+                        <h3 class="text-lg font-bold text-slate-900"><span class="cf-month-label">本月</span>生活支出類別分佈</h3>
+                        <p class="text-xs text-slate-500 mb-4">掌握當月主要開銷去向（不含定期定額投資）</p>
                     </div>
                     <div class="relative h-56 w-full flex items-center justify-center">
                         <canvas id="expenseCategoryChart"></canvas>
@@ -429,7 +433,7 @@
                 </div>
             </div>
 
-            <!-- 選定月份收入與支出明細表（月份切換控制器已下移至此明細上方） -->
+            <!-- 選定月份收入、支出與定期定額明細表（月份切換控制器位於明細上方） -->
             <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
                 <!-- 月份切換控制器橫幅 -->
                 <div class="bg-slate-50/90 px-5 py-3.5 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -451,19 +455,23 @@
                     </div>
                 </div>
 
-                <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
                     <div class="flex items-center space-x-2.5">
                         <span class="w-3 h-3 rounded-full bg-brand-600"></span>
-                        <h3 class="text-lg font-bold text-slate-900"><span id="cfTableMonthTitle">2026-12</span> 收支明細紀錄</h3>
+                        <h3 class="text-lg font-bold text-slate-900"><span id="cfTableMonthTitle">2026-12</span> 收支與定期定額明細</h3>
                     </div>
-                    <div class="flex items-center space-x-2">
-                        <button onclick="openCashFlowModal('income')" class="flex items-center space-x-1 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl shadow-sm transition active:scale-95">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="openCashFlowModal('income')" class="flex items-center space-x-1 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-medium rounded-xl shadow-sm transition active:scale-95">
                             <i data-lucide="plus" class="w-4 h-4"></i>
-                            <span>記一筆收入</span>
+                            <span>記收入</span>
                         </button>
-                        <button onclick="openCashFlowModal('expense')" class="flex items-center space-x-1 px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium rounded-xl shadow-sm transition active:scale-95">
+                        <button onclick="openCashFlowModal('expense')" class="flex items-center space-x-1 px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-medium rounded-xl shadow-sm transition active:scale-95">
                             <i data-lucide="minus" class="w-4 h-4"></i>
-                            <span>記一筆支出</span>
+                            <span>記支出</span>
+                        </button>
+                        <button onclick="openCashFlowModal('investment')" class="flex items-center space-x-1 px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-medium rounded-xl shadow-sm transition active:scale-95">
+                            <i data-lucide="repeat" class="w-4 h-4"></i>
+                            <span>記定期定額</span>
                         </button>
                     </div>
                 </div>
@@ -482,7 +490,7 @@
                     </table>
                     <div id="emptyCashFlowState" class="hidden py-12 text-center text-slate-400">
                         <i data-lucide="receipt" class="w-10 h-10 mx-auto mb-2 opacity-40"></i>
-                        <p class="text-sm">該月份尚無收支紀錄，點擊右上角按鈕開始記帳！</p>
+                        <p class="text-sm">該月份尚無收支與投資扣款紀錄，點擊右上角按鈕開始記帳！</p>
                     </div>
                 </div>
             </div>
@@ -578,7 +586,7 @@
         </div>
     </div>
 
-    <!-- 2. 新增/編輯 現金流收支記帳 Modal -->
+    <!-- 2. 新增/編輯 現金流收支與定期定額 Modal -->
     <div id="cashFlowModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-white rounded-t-2xl sm:rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl border border-slate-100 max-h-[90dvh] overflow-y-auto">
             <div class="flex justify-between items-center mb-4">
@@ -592,13 +600,17 @@
                 <input type="hidden" id="cfId">
                 <input type="hidden" id="cfType">
 
+                <div id="cfInvestmentHint" class="hidden p-3 bg-indigo-50 rounded-xl border border-indigo-200/80 text-xs text-indigo-900 leading-relaxed">
+                    💡 <strong>定期定額 / 投資轉帳</strong>：屬於「把現金轉換成生息資產」，<strong>不會被扣成生活支出</strong>，系統會將其計入「真實儲蓄率」，同時計算扣投資後的戶頭現金變化。
+                </div>
+
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-sm font-medium text-slate-700 mb-1">日期</label>
                         <input type="date" id="cfDate" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-brand-500 outline-none">
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">收支類別</label>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">類別</label>
                         <select id="cfCategory" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-brand-500 outline-none"></select>
                     </div>
                 </div>
@@ -610,7 +622,7 @@
 
                 <div>
                     <label class="block text-sm font-medium text-slate-700 mb-1">項目說明 / 備註 <span class="text-xs text-slate-400 font-normal">(選填，可留空)</span></label>
-                    <input type="text" id="cfNote" placeholder="例如：本薪入帳、0050 股息、午餐（留空則顯示類別名稱）" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                    <input type="text" id="cfNote" placeholder="例如：每月定期定額 0050、信貸月付金（留空則顯示類別名稱）" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
                 </div>
 
                 <div class="pt-3 flex justify-end space-x-3 pb-2 sm:pb-0">
@@ -1014,7 +1026,7 @@ function sheetToObjects(sheet) {
     <!-- ==================== JavaScript 核心邏輯 ==================== -->
     <script>
         // 應用程式版本號 (每次改版更新時遞增)
-        const APP_VERSION = 'v2.1.0';
+        const APP_VERSION = 'v2.2.0';
 
         // 強制破除手機瀏覽器快取並重新整理 (保留 localStorage 設定)
         function forceHardReload() {
@@ -1029,12 +1041,13 @@ function sheetToObjects(sheet) {
         // 初始化圖示
         lucide.createIcons();
 
-        // 資產負債與現金流類別定義
+        // 資產負債與現金流類別定義 (新增 investment 定期定額投資轉帳類別)
         const CATEGORIES = {
             asset: ['股票 / ETF', '房地產', '現金 / 定存', '基金 / 債券', '加密貨幣', '儲蓄險 / 退休金', '其他資產'],
             liability: ['房屋貸款', '汽車貸款', '信用貸款', '學貸 / 質押借款', '信用卡分期', '其他負債'],
             income: ['薪資獎金', '股息 / 配息', '租金收入', '副業 / 接案', '投資已實現獲利', '其他收入'],
-            expense: ['餐飲伙食', '房租 / 房貸支出', '交通油資', '水電網路帳單', '購物娛樂', '保險醫療', '定期定額投資扣款', '其他支出']
+            expense: ['餐飲伙食', '房租 / 房貸支出', '信貸 / 貸款月付金', '交通油資', '水電網路帳單', '購物娛樂', '保險醫療', '其他支出'],
+            investment: ['定期定額台股 / ETF', '定期定額美股 / 複委託', '基金 / 債券定投', '高利活存 / 緊急預備金轉入', '其他資產投入']
         };
 
         // 內建常用台股 / ETF / 美股名錄 (離線時立即可用，綁定試算表後可增量擴充全市場上市櫃名單)
@@ -1092,10 +1105,10 @@ function sheetToObjects(sheet) {
                 { id: 'cf_2', type: 'income', date: '2026-12-08', category: '股息 / 配息', amount: 12500, note: '高股息 ETF 季配息' },
                 { id: 'cf_3', type: 'expense', date: '2026-12-02', category: '房租 / 房貸支出', amount: 34500, note: '玉山房貸月付金' },
                 { id: 'cf_4', type: 'expense', date: '2026-12-06', category: '餐飲伙食', amount: 11200, note: '日常餐費與採買' },
-                { id: 'cf_5', type: 'expense', date: '2026-12-09', category: '交通油資', amount: 3800, note: '高鐵與充電費用' },
+                { id: 'cf_5', type: 'investment', date: '2026-12-08', category: '定期定額台股 / ETF', amount: 25000, note: '每月定期定額 0050' },
                 { id: 'cf_6', type: 'income', date: '2026-11-05', category: '薪資獎金', amount: 95000, note: '11月本薪入帳' },
                 { id: 'cf_7', type: 'expense', date: '2026-11-02', category: '房租 / 房貸支出', amount: 34500, note: '玉山房貸月付金' },
-                { id: 'cf_8', type: 'expense', date: '2026-11-18', category: '購物娛樂', amount: 16500, note: '雙11生活用品補貨' }
+                { id: 'cf_8', type: 'investment', date: '2026-11-08', category: '定期定額台股 / ETF', amount: 25000, note: '每月定期定額 0050' }
             ],
             fireConfig: {
                 mode: 'expense',
@@ -1579,7 +1592,7 @@ function sheetToObjects(sheet) {
             });
         }
 
-        // ==================== 現金流收支記帳與月份切換邏輯 ====================
+        // ==================== 現金流收支記帳與月份切換邏輯 (支援三維度：收入 / 生活支出 / 定期定額投資) ====================
 
         function changeCashFlowMonth(delta) {
             const current = appState.selectedCfMonth || getCurrentYearMonth();
@@ -1612,38 +1625,49 @@ function sheetToObjects(sheet) {
                 el.textContent = targetYm === getCurrentYearMonth() ? '本月' : `${targetYm} `;
             });
 
-            // 篩選出該月份的收支明細（統一格式化為 YYYY-MM-DD 並依日期新到舊排序）
+            // 篩選出該月份的收支與定期定額明細（統一格式化為 YYYY-MM-DD 並依日期新到舊排序）
             const monthRecords = appState.cashFlow
                 .filter(c => formatDateYMD(c.date).startsWith(targetYm))
                 .sort((a, b) => formatDateYMD(b.date).localeCompare(formatDateYMD(a.date)));
 
             let totalIncome = 0;
             let totalExpense = 0;
+            let totalInvest = 0;
             let incomeCount = 0;
             let expenseCount = 0;
+            let investCount = 0;
 
             const tbody = document.getElementById('cashFlowTableBody');
             tbody.innerHTML = '';
 
             monthRecords.forEach(rec => {
                 const amt = Number(rec.amount) || 0;
-                const isIncome = rec.type === 'income';
                 const displayDate = formatDateYMD(rec.date);
                 const displayNote = (rec.note && String(rec.note).trim()) ? String(rec.note).trim() : rec.category;
 
-                if (isIncome) {
+                let badgeClass = '';
+                let amtClass = '';
+                let sign = '';
+
+                if (rec.type === 'income') {
                     totalIncome += amt;
                     incomeCount++;
+                    badgeClass = 'bg-emerald-50 text-emerald-700 border-emerald-200/70';
+                    amtClass = 'text-emerald-600';
+                    sign = '+';
+                } else if (rec.type === 'investment') {
+                    totalInvest += amt;
+                    investCount++;
+                    badgeClass = 'bg-indigo-50 text-indigo-700 border-indigo-200/70';
+                    amtClass = 'text-indigo-600';
+                    sign = '⇄ ';
                 } else {
                     totalExpense += amt;
                     expenseCount++;
+                    badgeClass = 'bg-rose-50 text-rose-700 border-rose-200/70';
+                    amtClass = 'text-rose-600';
+                    sign = '-';
                 }
-
-                const badgeClass = isIncome
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70'
-                    : 'bg-rose-50 text-rose-700 border-rose-200/70';
-                const amtClass = isIncome ? 'text-emerald-600' : 'text-rose-600';
-                const sign = isIncome ? '+' : '-';
 
                 tbody.innerHTML += `
                     <tr class="hover:bg-slate-50/80 transition">
@@ -1671,23 +1695,32 @@ function sheetToObjects(sheet) {
 
             document.getElementById('emptyCashFlowState').classList.toggle('hidden', monthRecords.length > 0);
 
-            const netCashFlow = totalIncome - totalExpense;
-            const savingsRate = totalIncome > 0 ? ((netCashFlow / totalIncome) * 100) : 0;
+            // 雙視角財務計算：
+            // 1. 真實總儲蓄 = 總收入 - 純生活支出 (定期定額算作儲蓄)
+            // 2. 戶頭剩餘自由現金流 = 真實總儲蓄 - 定期定額投資扣款
+            const totalSavings = totalIncome - totalExpense;
+            const freeCashFlow = totalSavings - totalInvest;
+            const savingsRate = totalIncome > 0 ? ((totalSavings / totalIncome) * 100) : 0;
 
             document.getElementById('cfKpiIncome').textContent = formatCurrency(totalIncome);
             document.getElementById('cfKpiExpense').textContent = formatCurrency(totalExpense);
-            document.getElementById('cfKpiNet').textContent = formatCurrency(netCashFlow);
-            document.getElementById('cfKpiNet').className = `text-2xl sm:text-3xl font-bold mt-2 ${netCashFlow >= 0 ? 'text-brand-600' : 'text-rose-600'}`;
+            document.getElementById('cfKpiInvest').textContent = formatCurrency(totalInvest);
             document.getElementById('cfKpiSavingsRate').textContent = `${savingsRate.toFixed(1)}%`;
+
             document.getElementById('cfIncomeCountText').textContent = `共 ${incomeCount} 筆收入紀錄`;
-            document.getElementById('cfExpenseCountText').textContent = `共 ${expenseCount} 筆支出紀錄`;
+            document.getElementById('cfExpenseCountText').textContent = `不含定期定額買股 (共 ${expenseCount} 筆)`;
+
+            const freeCashColor = freeCashFlow >= 0 ? 'text-emerald-600' : 'text-rose-600';
+            const freeCashSign = freeCashFlow > 0 ? '+' : '';
+            document.getElementById('cfFreeCashText').innerHTML = `扣投資後戶頭變化：<strong class="${freeCashColor}">${freeCashSign}${formatCurrency(freeCashFlow)}</strong>`;
+            document.getElementById('cfTotalSavingsText').innerHTML = `真實總儲蓄 (活存+投資)：<strong class="text-slate-800">${formatCurrency(totalSavings)}</strong>`;
 
             lucide.createIcons();
             renderCashFlowCharts(targetYm, monthRecords);
         }
 
         function renderCashFlowCharts(targetYm, monthRecords) {
-            // 1. 以選定月份為基準，往前推算近 6 個月的收支趨勢與 6 個月平均指標
+            // 1. 以選定月份為基準，往前推算近 6 個月的收支、投資與平均指標
             const [baseY, baseM] = targetYm.split('-').map(Number);
             const months = [];
             for (let i = 5; i >= 0; i--) {
@@ -1701,22 +1734,26 @@ function sheetToObjects(sheet) {
             const expenseSeries = months.map(ym =>
                 appState.cashFlow.filter(c => c.type === 'expense' && formatDateYMD(c.date).startsWith(ym)).reduce((s, c) => s + Number(c.amount), 0)
             );
-            const netSeries = months.map((_, idx) => incomeSeries[idx] - expenseSeries[idx]);
+            const investSeries = months.map(ym =>
+                appState.cashFlow.filter(c => c.type === 'investment' && formatDateYMD(c.date).startsWith(ym)).reduce((s, c) => s + Number(c.amount), 0)
+            );
+            const trueSavingsSeries = months.map((_, idx) => incomeSeries[idx] - expenseSeries[idx]);
 
-            // 更新最上方「近 6 個月平均現金流」卡片數據（依實際有記帳的月份數或 6 個月計算）
-            const activeMonthCount = months.filter((_, idx) => incomeSeries[idx] > 0 || expenseSeries[idx] > 0).length || 6;
-            const sum6Income = incomeSeries.reduce((a, b) => a + b, 0);
-            const sum6Expense = expenseSeries.reduce((a, b) => a + b, 0);
-            const avgIncome = sum6Income / activeMonthCount;
-            const avgExpense = sum6Expense / activeMonthCount;
-            const avgNet = avgIncome - avgExpense;
-            const avgSavingsRate = avgIncome > 0 ? ((avgNet / avgIncome) * 100) : 0;
+            // 更新最上方「近 6 個月平均現金流與儲蓄率」卡片數據
+            const activeMonthCount = months.filter((_, idx) => incomeSeries[idx] > 0 || expenseSeries[idx] > 0 || investSeries[idx] > 0).length || 6;
+            const avgIncome = incomeSeries.reduce((a, b) => a + b, 0) / activeMonthCount;
+            const avgExpense = expenseSeries.reduce((a, b) => a + b, 0) / activeMonthCount;
+            const avgInvest = investSeries.reduce((a, b) => a + b, 0) / activeMonthCount;
+            const avgTrueSavings = avgIncome - avgExpense;
+            const avgFreeCash = avgTrueSavings - avgInvest;
+            const avgSavingsRate = avgIncome > 0 ? ((avgTrueSavings / avgIncome) * 100) : 0;
 
             document.getElementById('cfAvgRangeLabel').textContent = `統計區間：${months[0]} ~ ${months[5]}（依有紀錄之 ${activeMonthCount} 個月計算月均）`;
             document.getElementById('cfAvgIncome').textContent = formatCurrency(avgIncome);
             document.getElementById('cfAvgExpense').textContent = formatCurrency(avgExpense);
-            document.getElementById('cfAvgNet').textContent = formatCurrency(avgNet);
-            document.getElementById('cfAvgNet').className = `text-lg sm:text-2xl font-bold mt-1 ${avgNet >= 0 ? 'text-amber-300' : 'text-rose-400'}`;
+            document.getElementById('cfAvgInvest').textContent = formatCurrency(avgInvest);
+            document.getElementById('cfAvgFreeCash').textContent = formatCurrency(avgFreeCash);
+            document.getElementById('cfAvgFreeCash').className = `text-base sm:text-xl font-bold mt-1 ${avgFreeCash >= 0 ? 'text-amber-300' : 'text-rose-400'}`;
             document.getElementById('cfAvgSavingsRate').textContent = `${avgSavingsRate.toFixed(1)}%`;
 
             const ctxTrend = document.getElementById('cashFlowTrendChart').getContext('2d');
@@ -1729,10 +1766,10 @@ function sheetToObjects(sheet) {
                     datasets: [
                         {
                             type: 'line',
-                            label: '淨現金流',
-                            data: netSeries,
-                            borderColor: '#4f46e5',
-                            backgroundColor: '#4f46e5',
+                            label: '真實總儲蓄 (含定期定額)',
+                            data: trueSavingsSeries,
+                            borderColor: '#f59e0b',
+                            backgroundColor: '#f59e0b',
                             borderWidth: 2.5,
                             tension: 0.3,
                             pointRadius: 4
@@ -1741,13 +1778,19 @@ function sheetToObjects(sheet) {
                             label: '總收入',
                             data: incomeSeries,
                             backgroundColor: 'rgba(16, 185, 129, 0.75)',
-                            borderRadius: 6
+                            borderRadius: 5
                         },
                         {
-                            label: '總支出',
+                            label: '純生活支出',
                             data: expenseSeries,
                             backgroundColor: 'rgba(244, 63, 94, 0.75)',
-                            borderRadius: 6
+                            borderRadius: 5
+                        },
+                        {
+                            label: '定期定額投資',
+                            data: investSeries,
+                            backgroundColor: 'rgba(99, 102, 241, 0.8)',
+                            borderRadius: 5
                         }
                     ]
                 },
@@ -1755,7 +1798,7 @@ function sheetToObjects(sheet) {
                     responsive: true,
                     maintainAspectRatio: false,
                     plugins: {
-                        legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8, font: { size: 12 } } },
+                        legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } },
                         tooltip: {
                             callbacks: {
                                 label: ctx => `${ctx.dataset.label}: ${formatCurrency(ctx.parsed.y)}`
@@ -1772,7 +1815,7 @@ function sheetToObjects(sheet) {
                 }
             });
 
-            // 2. 選定月份支出類別佔比圖
+            // 2. 選定月份純生活支出類別佔比圖
             const expTotals = {};
             monthRecords.filter(r => r.type === 'expense').forEach(r => {
                 expTotals[r.category] = (expTotals[r.category] || 0) + Number(r.amount);
@@ -1788,7 +1831,7 @@ function sheetToObjects(sheet) {
             expenseCategoryChartInstance = new Chart(ctxExp, {
                 type: 'doughnut',
                 data: {
-                    labels: expLabels.length ? expLabels : ['本月無支出'],
+                    labels: expLabels.length ? expLabels : ['本月無生活支出'],
                     datasets: [{
                         data: expValues.length ? expValues : [1],
                         backgroundColor: expValues.length ? expColors.slice(0, expLabels.length) : ['#e2e8f0'],
@@ -1835,17 +1878,32 @@ function sheetToObjects(sheet) {
 
         function openCashFlowModal(type, record = null) {
             const isIncome = type === 'income';
+            const isInvest = type === 'investment';
             document.getElementById('cfType').value = type;
             document.getElementById('cfId').value = record ? record.id : '';
-            document.getElementById('cfModalTitle').textContent = record
-                ? (isIncome ? '編輯收入紀錄' : '編輯支出紀錄')
-                : (isIncome ? '記一筆收入' : '記一筆支出');
+
+            let titleText = '';
+            let btnColorClass = '';
+            if (isIncome) {
+                titleText = record ? '編輯收入紀錄' : '記一筆收入';
+                btnColorClass = 'bg-emerald-600 hover:bg-emerald-700';
+            } else if (isInvest) {
+                titleText = record ? '編輯定期定額 / 投資轉帳' : '記一筆定期定額 / 投資轉帳';
+                btnColorClass = 'bg-indigo-600 hover:bg-indigo-700';
+            } else {
+                titleText = record ? '編輯支出紀錄' : '記一筆生活支出';
+                btnColorClass = 'bg-rose-600 hover:bg-rose-700';
+            }
+
+            document.getElementById('cfModalTitle').textContent = titleText;
+            document.getElementById('cfInvestmentHint').classList.toggle('hidden', !isInvest);
 
             const submitBtn = document.getElementById('cfSubmitBtn');
-            submitBtn.className = `px-5 py-2.5 rounded-xl text-sm font-semibold text-white shadow-sm transition ${isIncome ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'}`;
+            submitBtn.className = `px-5 py-2.5 rounded-xl text-sm font-semibold text-white shadow-sm transition ${btnColorClass}`;
 
             const catSelect = document.getElementById('cfCategory');
-            catSelect.innerHTML = CATEGORIES[type].map(c => `<option value="${c}">${c}</option>`).join('');
+            const cats = CATEGORIES[type] || CATEGORIES.expense;
+            catSelect.innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join('');
 
             // 預設日期帶入目前正在檢視的月份（若為本月則帶入今天）
             const targetYm = appState.selectedCfMonth || getCurrentYearMonth();
@@ -1853,7 +1911,7 @@ function sheetToObjects(sheet) {
             const defaultDate = todayStr.startsWith(targetYm) ? todayStr : `${targetYm}-01`;
 
             document.getElementById('cfDate').value = record ? formatDateYMD(record.date) : defaultDate;
-            document.getElementById('cfCategory').value = record ? record.category : CATEGORIES[type][0];
+            document.getElementById('cfCategory').value = record ? record.category : cats[0];
             document.getElementById('cfAmount').value = record ? record.amount : '';
             document.getElementById('cfNote').value = record ? (record.note || '') : '';
 
@@ -1869,7 +1927,7 @@ function sheetToObjects(sheet) {
             appState.cashFlow = appState.cashFlow.filter(c => String(c.id) !== String(id));
             saveToLocal(true);
             renderCashFlowDashboard();
-            showToast('收支紀錄已刪除', 'info');
+            showToast('紀錄已刪除', 'info');
         }
 
         function handleCashFlowSubmit(e) {
@@ -1886,11 +1944,11 @@ function sheetToObjects(sheet) {
             if (id) {
                 const idx = appState.cashFlow.findIndex(c => String(c.id) === String(id));
                 if (idx !== -1) appState.cashFlow[idx] = payload;
-                showToast('收支紀錄已更新', 'success');
+                showToast('紀錄已更新', 'success');
             } else {
                 payload.id = 'cf_' + Date.now();
                 appState.cashFlow.push(payload);
-                showToast('已新增收支紀錄', 'success');
+                showToast('已新增紀錄', 'success');
             }
 
             // 自動切換檢視月份到該筆紀錄所屬的月份
