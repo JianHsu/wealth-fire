@@ -52,7 +52,7 @@
                     <div>
                         <span class="font-bold text-lg sm:text-xl tracking-tight text-slate-900">WealthFlow</span>
                         <span class="hidden md:inline-block ml-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">FIRE 財富自由版</span>
-                        <button onclick="forceHardReload()" id="appVersionBadge" title="點擊強制清除快取並重新載入最新版" class="ml-1 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-100 hover:bg-brand-50 hover:text-brand-600 text-slate-500 border border-slate-200/80 transition active:scale-95">v2.2.2</button>
+                        <button onclick="forceHardReload()" id="appVersionBadge" title="點擊強制清除快取並重新載入最新版" class="ml-1 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-100 hover:bg-brand-50 hover:text-brand-600 text-slate-500 border border-slate-200/80 transition active:scale-95">v2.2.3</button>
                     </div>
                 </div>
 
@@ -1026,7 +1026,7 @@ function sheetToObjects(sheet) {
     <!-- ==================== JavaScript 核心邏輯 ==================== -->
     <script>
         // 應用程式版本號 (每次改版更新時遞增)
-        const APP_VERSION = 'v2.2.2';
+        const APP_VERSION = 'v2.2.3';
 
         // 強制破除手機瀏覽器快取並重新整理 (保留 localStorage 設定)
         function forceHardReload() {
@@ -1041,7 +1041,7 @@ function sheetToObjects(sheet) {
         // 初始化圖示
         lucide.createIcons();
 
-        // 資產負債與現金流類別定義 (新增 investment 定期定額投資轉帳類別，支出新增 孝親費、信用卡帳單 與 稅金)
+        // 資產負債與現金流類別定義
         const CATEGORIES = {
             asset: ['股票 / ETF', '房地產', '現金 / 定存', '基金 / 債券', '加密貨幣', '儲蓄險 / 退休金', '其他資產'],
             liability: ['房屋貸款', '汽車貸款', '信用貸款', '學貸 / 質押借款', '信用卡分期', '其他負債'],
@@ -1050,7 +1050,7 @@ function sheetToObjects(sheet) {
             investment: ['定期定額台股 / ETF', '定期定額美股 / 複委託', '基金 / 債券定投', '高利活存 / 緊急預備金轉入', '其他資產投入']
         };
 
-        // 內建常用台股 / ETF / 美股名錄 (離線時立即可用，綁定試算表後可增量擴充全市場上市櫃名單)
+        // 內建常用台股 / ETF / 美股名錄
         const BUILTIN_STOCK_DIRECTORY = [
             { ticker: 'TW:0050', name: '元大台灣50', market: 'TWSE' },
             { ticker: 'TW:006208', name: '富邦台50', market: 'TWSE' },
@@ -1093,12 +1093,12 @@ function sheetToObjects(sheet) {
                 { id: '6', type: 'liability', name: '電動車分期貸款', category: '汽車貸款', amount: 450000, rate: 2.50, note: '剩餘24期' }
             ],
             history: [
-                { date: '2026-07', netWorth: 5500000, assets: 16100000, liabilities: 10600000 },
-                { date: '2026-08', netWorth: 5850000, assets: 16400000, liabilities: 10550000 },
-                { date: '2026-09', netWorth: 6200000, assets: 16700000, liabilities: 10500000 },
-                { date: '2026-10', netWorth: 6550000, assets: 16950000, liabilities: 10400000 },
-                { date: '2026-11', netWorth: 6800000, assets: 17100000, liabilities: 10300000 },
-                { date: '2026-12', netWorth: 7055500, assets: 17305500, liabilities: 10250000 }
+                { date: '2026-07-01', netWorth: 5500000, assets: 16100000, liabilities: 10600000 },
+                { date: '2026-08-01', netWorth: 5850000, assets: 16400000, liabilities: 10550000 },
+                { date: '2026-09-01', netWorth: 6200000, assets: 16700000, liabilities: 10500000 },
+                { date: '2026-10-01', netWorth: 6550000, assets: 16950000, liabilities: 10400000 },
+                { date: '2026-11-01', netWorth: 6800000, assets: 17100000, liabilities: 10300000 },
+                { date: '2026-12-01', netWorth: 7055500, assets: 17305500, liabilities: 10250000 }
             ],
             cashFlow: [
                 { id: 'cf_1', type: 'income', date: '2026-12-05', category: '薪資獎金', amount: 95000, note: '12月本薪入帳' },
@@ -1125,8 +1125,8 @@ function sheetToObjects(sheet) {
             cashFlow: [],
             fireConfig: { mode: 'expense', annualExpense: 800000, swr: 4.0, directTarget: 20000000 },
             stockDirectory: [...BUILTIN_STOCK_DIRECTORY],
-            quoteCache: {}, // 本機股價暫存 { 'TW:0050': { price: 90.6, updatedAt: '...' } }
-            selectedCfMonth: '', // 目前檢視的現金流月份 YYYY-MM
+            quoteCache: {},
+            selectedCfMonth: '',
             gasUrl: '',
             gasToken: ''
         };
@@ -1142,6 +1142,7 @@ function sheetToObjects(sheet) {
             if (!rawDate) return '';
             const str = String(rawDate).trim();
             if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+            if (/^\d{4}-\d{2}$/.test(str)) return `${str}-01`;
             if (str.includes('T')) {
                 const parsed = new Date(str);
                 if (!isNaN(parsed.getTime())) {
@@ -1153,6 +1154,12 @@ function sheetToObjects(sheet) {
                 return str.split('T')[0];
             }
             return str.slice(0, 10);
+        }
+
+        // 取得今日日期 YYYY-MM-DD
+        function getTodayYMD() {
+            const now = new Date();
+            return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
         }
 
         // 取得當前月份 YYYY-MM
@@ -1250,7 +1257,10 @@ function sheetToObjects(sheet) {
                 try {
                     const parsed = JSON.parse(savedData);
                     appState.items = parsed.items || [];
-                    appState.history = parsed.history || [];
+                    appState.history = (parsed.history || []).map(h => ({
+                        ...h,
+                        date: formatDateYMD(h.date)
+                    }));
                     appState.cashFlow = (parsed.cashFlow || DEFAULT_DATA.cashFlow).map(c => ({
                         ...c,
                         date: formatDateYMD(c.date)
@@ -1455,7 +1465,8 @@ function sheetToObjects(sheet) {
 
         function renderCharts(fireTarget) {
             const ctxNet = document.getElementById('netWorthChart').getContext('2d');
-            const labels = appState.history.map(h => h.date);
+            // 淨資產變化圖表日期一律格式化為純淨年月日 YYYY-MM-DD（去除時分秒）
+            const labels = appState.history.map(h => formatDateYMD(h.date));
             const netWorthData = appState.history.map(h => h.netWorth);
             const assetsData = appState.history.map(h => h.assets);
             const targetLineData = appState.history.map(() => fireTarget);
@@ -1592,7 +1603,7 @@ function sheetToObjects(sheet) {
             });
         }
 
-        // ==================== 現金流收支記帳與月份切換邏輯 (支援三維度：收入 / 生活支出 / 定期定額投資) ====================
+        // ==================== 現金流收支記帳與月份切換邏輯 ====================
 
         function changeCashFlowMonth(delta) {
             const current = appState.selectedCfMonth || getCurrentYearMonth();
@@ -1625,7 +1636,6 @@ function sheetToObjects(sheet) {
                 el.textContent = targetYm === getCurrentYearMonth() ? '本月' : `${targetYm} `;
             });
 
-            // 篩選出該月份的收支與定期定額明細（統一格式化為 YYYY-MM-DD 並依日期新到舊排序）
             const monthRecords = appState.cashFlow
                 .filter(c => formatDateYMD(c.date).startsWith(targetYm))
                 .sort((a, b) => formatDateYMD(b.date).localeCompare(formatDateYMD(a.date)));
@@ -1695,9 +1705,6 @@ function sheetToObjects(sheet) {
 
             document.getElementById('emptyCashFlowState').classList.toggle('hidden', monthRecords.length > 0);
 
-            // 雙視角財務計算：
-            // 1. 真實總儲蓄 = 總收入 - 純生活支出 (定期定額算作儲蓄)
-            // 2. 戶頭剩餘自由現金流 = 真實總儲蓄 - 定期定額投資扣款
             const totalSavings = totalIncome - totalExpense;
             const freeCashFlow = totalSavings - totalInvest;
             const savingsRate = totalIncome > 0 ? ((totalSavings / totalIncome) * 100) : 0;
@@ -1720,7 +1727,6 @@ function sheetToObjects(sheet) {
         }
 
         function renderCashFlowCharts(targetYm, monthRecords) {
-            // 1. 以選定月份為基準，往前推算近 6 個月的收支、投資與平均指標
             const [baseY, baseM] = targetYm.split('-').map(Number);
             const months = [];
             for (let i = 5; i >= 0; i--) {
@@ -1739,7 +1745,6 @@ function sheetToObjects(sheet) {
             );
             const trueSavingsSeries = months.map((_, idx) => incomeSeries[idx] - expenseSeries[idx]);
 
-            // 更新最上方「近 6 個月平均現金流與儲蓄率」卡片數據
             const activeMonthCount = months.filter((_, idx) => incomeSeries[idx] > 0 || expenseSeries[idx] > 0 || investSeries[idx] > 0).length || 6;
             const avgIncome = incomeSeries.reduce((a, b) => a + b, 0) / activeMonthCount;
             const avgExpense = expenseSeries.reduce((a, b) => a + b, 0) / activeMonthCount;
@@ -1815,7 +1820,6 @@ function sheetToObjects(sheet) {
                 }
             });
 
-            // 2. 選定月份純生活支出類別佔比圖
             const expTotals = {};
             monthRecords.filter(r => r.type === 'expense').forEach(r => {
                 expTotals[r.category] = (expTotals[r.category] || 0) + Number(r.amount);
@@ -1905,9 +1909,8 @@ function sheetToObjects(sheet) {
             const cats = CATEGORIES[type] || CATEGORIES.expense;
             catSelect.innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join('');
 
-            // 預設日期帶入目前正在檢視的月份（若為本月則帶入今天）
             const targetYm = appState.selectedCfMonth || getCurrentYearMonth();
-            const todayStr = new Date().toISOString().slice(0, 10);
+            const todayStr = getTodayYMD();
             const defaultDate = todayStr.startsWith(targetYm) ? todayStr : `${targetYm}-01`;
 
             document.getElementById('cfDate').value = record ? formatDateYMD(record.date) : defaultDate;
@@ -1951,7 +1954,6 @@ function sheetToObjects(sheet) {
                 showToast('已新增紀錄', 'success');
             }
 
-            // 自動切換檢視月份到該筆紀錄所屬的月份
             if (date && date.length >= 7) {
                 appState.selectedCfMonth = date.slice(0, 7);
                 document.getElementById('cfMonthPicker').value = appState.selectedCfMonth;
@@ -2017,13 +2019,11 @@ function sheetToObjects(sheet) {
             }
         }
 
-        // 即時搜尋過濾股票清單（強制從清單點選，避免打錯代號）
         function filterStockDropdown() {
             const inputEl = document.getElementById('stockSearchInput');
             const listEl = document.getElementById('stockAutocompleteList');
             const query = inputEl.value.trim().toUpperCase();
 
-            // 一旦使用者重新輸入文字，清除已鎖定代號直到重新點選清單
             document.getElementById('itemTicker').value = '';
             updateStockLockBadge(false);
 
@@ -2055,7 +2055,6 @@ function sheetToObjects(sheet) {
             document.getElementById('stockAutocompleteList').classList.add('hidden');
             updateStockLockBadge(true);
 
-            // 若本機快取已有該股票報價，自動帶入減少 API 請求
             const cached = appState.quoteCache[ticker.toUpperCase()];
             if (cached && Number(cached.price) > 0) {
                 document.getElementById('itemCurrentPrice').value = cached.price;
@@ -2118,7 +2117,6 @@ function sheetToObjects(sheet) {
             const isStock = type === 'asset' && category === '股票 / ETF';
             const ticker = isStock ? document.getElementById('itemTicker').value.trim().toUpperCase() : '';
 
-            // 強制檢查股票類別必須從下拉清單點選有效代號
             if (isStock && !ticker) {
                 showToast('請務必從上方搜尋清單點選一檔有效的股票標的！', 'error');
                 filterStockDropdown();
@@ -2152,7 +2150,7 @@ function sheetToObjects(sheet) {
             closeModal('itemModal');
         }
 
-        // ==================== 精準按需即時股價更新引擎 (僅查有在資產內的股票) ====================
+        // ==================== 精準按需即時股價更新引擎 ====================
         async function refreshStockPrices() {
             const stockItems = appState.items.filter(i => i.type === 'asset' && i.category === '股票 / ETF' && i.ticker && Number(i.shares) > 0);
             
@@ -2251,13 +2249,14 @@ function sheetToObjects(sheet) {
             }
         }
 
+        // 自動更新今日淨值快照（統一使用純淨年月日 YYYY-MM-DD）
         function updateTodaySnapshot() {
             const totalAssets = appState.items.filter(i => i.type === 'asset').reduce((sum, i) => sum + Number(i.amount), 0);
             const totalLiabilities = appState.items.filter(i => i.type === 'liability').reduce((sum, i) => sum + Number(i.amount), 0);
             const netWorth = totalAssets - totalLiabilities;
 
-            const dateStr = getCurrentYearMonth();
-            const existingIdx = appState.history.findIndex(h => h.date === dateStr);
+            const dateStr = getTodayYMD();
+            const existingIdx = appState.history.findIndex(h => formatDateYMD(h.date) === dateStr);
             if (existingIdx !== -1) {
                 appState.history[existingIdx] = { date: dateStr, netWorth, assets: totalAssets, liabilities: totalLiabilities };
             } else {
@@ -2270,10 +2269,9 @@ function sheetToObjects(sheet) {
             const totalLiabilities = appState.items.filter(i => i.type === 'liability').reduce((sum, i) => sum + Number(i.amount), 0);
             const netWorth = totalAssets - totalLiabilities;
 
-            const now = new Date();
-            const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            const dateStr = getTodayYMD();
 
-            const existingIdx = appState.history.findIndex(h => h.date === dateStr);
+            const existingIdx = appState.history.findIndex(h => formatDateYMD(h.date) === dateStr);
             if (existingIdx !== -1) {
                 appState.history[existingIdx] = { date: dateStr, netWorth, assets: totalAssets, liabilities: totalLiabilities };
             } else {
@@ -2408,7 +2406,12 @@ function sheetToObjects(sheet) {
                         if (!silent) showToast('驗證成功！已將本機初始資料上傳至 Google 試算表', 'success');
                     } else {
                         if (result.items) appState.items = result.items;
-                        if (result.history && result.history.length > 0) appState.history = result.history;
+                        if (result.history && result.history.length > 0) {
+                            appState.history = result.history.map(h => ({
+                                ...h,
+                                date: formatDateYMD(h.date)
+                            }));
+                        }
                         if (result.cashFlow) {
                             appState.cashFlow = result.cashFlow.map(c => ({
                                 ...c,
