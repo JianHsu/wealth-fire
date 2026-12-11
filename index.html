@@ -52,7 +52,7 @@
                     <div>
                         <span class="font-bold text-lg sm:text-xl tracking-tight text-slate-900">WealthFlow</span>
                         <span class="hidden md:inline-block ml-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">FIRE 財富自由版</span>
-                        <button onclick="forceHardReload()" id="appVersionBadge" title="點擊強制清除快取並重新載入最新版" class="ml-1 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-100 hover:bg-brand-50 hover:text-brand-600 text-slate-500 border border-slate-200/80 transition active:scale-95">v2.2.0</button>
+                        <button onclick="forceHardReload()" id="appVersionBadge" title="點擊強制清除快取並重新載入最新版" class="ml-1 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-100 hover:bg-brand-50 hover:text-brand-600 text-slate-500 border border-slate-200/80 transition active:scale-95">v2.2.2</button>
                     </div>
                 </div>
 
@@ -1026,7 +1026,7 @@ function sheetToObjects(sheet) {
     <!-- ==================== JavaScript 核心邏輯 ==================== -->
     <script>
         // 應用程式版本號 (每次改版更新時遞增)
-        const APP_VERSION = 'v2.2.0';
+        const APP_VERSION = 'v2.2.2';
 
         // 強制破除手機瀏覽器快取並重新整理 (保留 localStorage 設定)
         function forceHardReload() {
@@ -1041,12 +1041,12 @@ function sheetToObjects(sheet) {
         // 初始化圖示
         lucide.createIcons();
 
-        // 資產負債與現金流類別定義 (新增 investment 定期定額投資轉帳類別)
+        // 資產負債與現金流類別定義 (新增 investment 定期定額投資轉帳類別，支出新增 孝親費、信用卡帳單 與 稅金)
         const CATEGORIES = {
             asset: ['股票 / ETF', '房地產', '現金 / 定存', '基金 / 債券', '加密貨幣', '儲蓄險 / 退休金', '其他資產'],
             liability: ['房屋貸款', '汽車貸款', '信用貸款', '學貸 / 質押借款', '信用卡分期', '其他負債'],
             income: ['薪資獎金', '股息 / 配息', '租金收入', '副業 / 接案', '投資已實現獲利', '其他收入'],
-            expense: ['餐飲伙食', '房租 / 房貸支出', '信貸 / 貸款月付金', '交通油資', '水電網路帳單', '購物娛樂', '保險醫療', '其他支出'],
+            expense: ['餐飲伙食', '房租 / 房貸支出', '信貸 / 貸款月付金', '信用卡帳單', '孝親費', '稅金', '交通油資', '水電網路帳單', '購物娛樂', '保險醫療', '其他支出'],
             investment: ['定期定額台股 / ETF', '定期定額美股 / 複委託', '基金 / 債券定投', '高利活存 / 緊急預備金轉入', '其他資產投入']
         };
 
@@ -1823,7 +1823,7 @@ function sheetToObjects(sheet) {
 
             const expLabels = Object.keys(expTotals);
             const expValues = Object.values(expTotals);
-            const expColors = ['#f43f5e', '#f59e0b', '#6366f1', '#0ea5e9', '#8b5cf6', '#ec4899', '#14b8a6', '#64748b'];
+            const expColors = ['#f43f5e', '#f59e0b', '#6366f1', '#0ea5e9', '#8b5cf6', '#ec4899', '#14b8a6', '#84cc16', '#f97316', '#06b6d4', '#64748b'];
 
             const ctxExp = document.getElementById('expenseCategoryChart').getContext('2d');
             if (expenseCategoryChartInstance) expenseCategoryChartInstance.destroy();
