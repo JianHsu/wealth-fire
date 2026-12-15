@@ -52,7 +52,7 @@
                     <div>
                         <span class="font-bold text-lg sm:text-xl tracking-tight text-slate-900">WealthFlow</span>
                         <span class="hidden md:inline-block ml-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">FIRE 財富自由版</span>
-                        <button onclick="forceHardReload()" id="appVersionBadge" title="點擊強制清除快取並重新載入最新版" class="ml-1 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-100 hover:bg-brand-50 hover:text-brand-600 text-slate-500 border border-slate-200/80 transition active:scale-95">v2.2.3</button>
+                        <button onclick="forceHardReload()" id="appVersionBadge" title="點擊強制清除快取並重新載入最新版" class="ml-1 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-100 hover:bg-brand-50 hover:text-brand-600 text-slate-500 border border-slate-200/80 transition active:scale-95">v2.3.0</button>
                     </div>
                 </div>
 
@@ -729,19 +729,19 @@
                 <div class="space-y-3">
                     <h4 class="font-bold text-slate-800 flex items-center space-x-1.5">
                         <i data-lucide="book-open" class="w-4 h-4 text-brand-600"></i>
-                        <span>Google Apps Script 後端部署步驟（支援收支記帳、增量股票名錄與防封鎖報價）：</span>
+                        <span>Google Apps Script 後端部署步驟（支援最新股價日期同步、增量股票名錄與收支記帳）：</span>
                     </h4>
                     <ol class="list-decimal list-inside space-y-1.5 text-slate-600 bg-slate-50 p-4 rounded-xl border border-slate-200/80 text-xs sm:text-sm">
                         <li>前往 <a href="https://sheets.new" target="_blank" class="text-brand-600 underline font-medium">sheets.new</a> 建立試算表，點擊 <strong>「擴充功能」</strong> &gt; <strong>「Apps Script」</strong>。</li>
                         <li>貼上以下程式碼，並將第一行的 <code class="bg-slate-200 px-1.5 py-0.5 rounded text-rose-600 font-mono">MySecret2026!</code> 修改為您專屬的密碼。</li>
                         <li>點擊右上角 <strong>「部署」</strong> &gt; <strong>「管理部署作業」</strong> &gt; <strong>「編輯」</strong> &gt; <strong>「建立新版本」</strong> &gt; <strong>「部署」</strong>。</li>
-                        <li>綁定後可點擊上方「增量同步全市場台股名錄」，系統僅會補上試算表尚無的新上市櫃股票名稱。</li>
+                        <li>部署完成後，系統會自動抓取 <code>QuoteCache</code> 最新日期報價並顯示更新日期。</li>
                     </ol>
 
                     <!-- GAS 程式碼區塊 -->
                     <div class="relative">
                         <div class="flex justify-between items-center bg-slate-800 text-slate-200 px-4 py-2 rounded-t-xl text-xs">
-                            <span class="font-mono">Code.gs (含現金流、增量股票名錄與防封鎖即時報價)</span>
+                            <span class="font-mono">Code.gs (含 QuoteCache 最新日期合併與即時報價)</span>
                             <button onclick="copyGasCode()" class="flex items-center space-x-1 px-2.5 py-1 bg-slate-700 hover:bg-slate-600 rounded-lg text-white transition">
                                 <i data-lucide="copy" class="w-3.5 h-3.5"></i>
                                 <span id="copyBtnText">複製程式碼</span>
@@ -769,10 +769,11 @@ function doGet(e) {
   // 1. 精準按需股價查詢 (僅針對資產明細中有持有的標的發送請求，且每次間隔 600ms 防封鎖)
   if (action === 'quotes') {
     const tickers = (e.parameter.tickers || '').split(',').filter(Boolean);
-    const quotes = fetchAccurateQuotesWithThrottle(ss, tickers);
+    const quoteRes = fetchAccurateQuotesWithThrottle(ss, tickers);
     return ContentService.createTextOutput(JSON.stringify({
       status: 'success',
-      quotes: quotes
+      quotes: quoteRes.quotes,
+      updatedAt: quoteRes.updatedAt
     })).setMimeType(ContentService.MimeType.JSON);
   }
 
@@ -791,8 +792,29 @@ function doGet(e) {
   const cashFlowSheet = getOrCreateSheet(ss, 'CashFlow', ['id', 'type', 'date', 'category', 'amount', 'note']);
   const configSheet = getOrCreateSheet(ss, 'Config', ['key', 'value']);
   const dirSheet = getOrCreateSheet(ss, 'StockDirectory', ['ticker', 'name', 'market']);
+  const cacheSheet = getOrCreateSheet(ss, 'QuoteCache', ['ticker', 'price', 'updatedAt']);
 
-  const items = sheetToObjects(itemsSheet);
+  // 讀取 QuoteCache 中每檔股票最新一筆報價與日期
+  const latestQuotes = getLatestQuoteCacheMap(cacheSheet);
+
+  // 讀取 Items 並自動以 QuoteCache 最新日期的報價更新市價與總市值
+  const items = sheetToObjects(itemsSheet).map(item => {
+    if (item.type === 'asset' && item.category === '股票 / ETF' && item.ticker) {
+      const tKey = String(item.ticker).trim().toUpperCase();
+      const cached = latestQuotes[tKey];
+      const itemTime = item.updatedAt ? String(item.updatedAt) : '';
+      if (cached && cached.price > 0 && (!itemTime || cached.updatedAt >= itemTime)) {
+        item.currentPrice = cached.price;
+        item.updatedAt = cached.updatedAt;
+        const shares = Number(item.shares) || 0;
+        if (shares > 0) {
+          item.amount = Math.round(shares * cached.price);
+        }
+      }
+    }
+    return item;
+  });
+
   const history = sheetToObjects(historySheet);
   const cashFlow = sheetToObjects(cashFlowSheet);
   const directory = sheetToObjects(dirSheet);
@@ -806,8 +828,31 @@ function doGet(e) {
     history: history,
     cashFlow: cashFlow,
     directory: directory,
+    latestQuotes: latestQuotes,
     config: config
   })).setMimeType(ContentService.MimeType.JSON);
+}
+
+// 取得 QuoteCache 中每檔標的的最新報價與日期
+function getLatestQuoteCacheMap(cacheSheet) {
+  const rows = cacheSheet.getDataRange().getValues();
+  const map = {};
+  for (let i = 1; i < rows.length; i++) {
+    const t = String(rows[i][0] || '').trim().toUpperCase();
+    const p = Number(rows[i][1]) || 0;
+    let u = rows[i][2];
+    if (u instanceof Date) {
+      u = Utilities.formatDate(u, Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+    } else {
+      u = String(u || '').trim();
+    }
+    if (t && p > 0) {
+      if (!map[t] || u >= map[t].updatedAt) {
+        map[t] = { price: p, updatedAt: u };
+      }
+    }
+  }
+  return map;
 }
 
 // 增量同步台股上市(TWSE)與上櫃(TPEx)股票名稱，僅新增試算表尚未收錄的代號
@@ -829,7 +874,6 @@ function syncTaiwanStockDirectoryIncremental(ss) {
 
   const newRows = [];
 
-  // 抓取台灣證交所上市股票與 ETF
   try {
     const twseRes = UrlFetchApp.fetch('https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL', { muteHttpExceptions: true });
     const twseList = JSON.parse(twseRes.getContentText());
@@ -849,10 +893,8 @@ function syncTaiwanStockDirectoryIncremental(ss) {
     }
   } catch (e) { Logger.log('TWSE Dir Error: ' + e); }
 
-  // 請求間隔 800ms 避免高頻率觸發限制
   Utilities.sleep(800);
 
-  // 抓取櫃買中心上櫃股票與債券 ETF
   try {
     const tpexRes = UrlFetchApp.fetch('https://www.tpex.org.tw/openapi/v1/tpex_mainboard_quotes', { muteHttpExceptions: true });
     const tpexList = JSON.parse(tpexRes.getContentText());
@@ -881,13 +923,13 @@ function syncTaiwanStockDirectoryIncremental(ss) {
 
 // 查詢持有股票即時價格（每次 API 請求間隔 600ms 防止被 Yahoo Finance 封鎖，並寫入 QuoteCache 暫存）
 function fetchAccurateQuotesWithThrottle(ss, tickers) {
-  if (!tickers || tickers.length === 0) return {};
+  const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+  if (!tickers || tickers.length === 0) return { quotes: {}, updatedAt: nowStr };
   const result = {};
   const cacheSheet = getOrCreateSheet(ss, 'QuoteCache', ['ticker', 'price', 'updatedAt']);
-  const nowStr = new Date().toISOString();
 
   tickers.forEach((rawTicker, idx) => {
-    if (idx > 0) Utilities.sleep(600); // 每次請求強制間隔 600ms 防封鎖
+    if (idx > 0) Utilities.sleep(600);
     const t = rawTicker.trim().toUpperCase();
     const isTw = t.startsWith('TW:') || t.startsWith('TPE:') || /^\d{4,6}[A-Z]?$/.test(t);
     let price = 0;
@@ -910,7 +952,7 @@ function fetchAccurateQuotesWithThrottle(ss, tickers) {
     }
   });
 
-  return result;
+  return { quotes: result, updatedAt: nowStr };
 }
 
 function fetchYahooFinancePrice(symbol) {
@@ -941,15 +983,16 @@ function doPost(e) {
   }
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const defaultNow = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
   
-  // 1. 覆寫最新資產負債清單
+  // 1. 覆寫最新資產負債清單（保留每筆項目的 updatedAt 報價日期）
   const dataSheet = getOrCreateSheet(ss, 'Items', ['id', 'type', 'name', 'category', 'amount', 'rate', 'note', 'ticker', 'shares', 'avgCost', 'currentPrice', 'updatedAt']);
   dataSheet.clearContents();
   dataSheet.appendRow(['id', 'type', 'name', 'category', 'amount', 'rate', 'note', 'ticker', 'shares', 'avgCost', 'currentPrice', 'updatedAt']);
   if (payload.items && payload.items.length > 0) {
     const rows = payload.items.map(i => [
       i.id, i.type, i.name, i.category, i.amount, i.rate || '', i.note || '',
-      i.ticker || '', i.shares || '', i.avgCost || '', i.currentPrice || '', new Date().toISOString()
+      i.ticker || '', i.shares || '', i.avgCost || '', i.currentPrice || '', i.updatedAt || defaultNow
     ]);
     dataSheet.getRange(2, 1, rows.length, 12).setValues(rows);
   }
@@ -1002,7 +1045,11 @@ function sheetToObjects(sheet) {
     headers.forEach((h, idx) => {
       let val = row[idx];
       if (val instanceof Date) {
-        val = Utilities.formatDate(val, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+        if (h === 'updatedAt') {
+          val = Utilities.formatDate(val, Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+        } else {
+          val = Utilities.formatDate(val, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+        }
       }
       obj[h] = val;
     });
@@ -1026,7 +1073,7 @@ function sheetToObjects(sheet) {
     <!-- ==================== JavaScript 核心邏輯 ==================== -->
     <script>
         // 應用程式版本號 (每次改版更新時遞增)
-        const APP_VERSION = 'v2.2.3';
+        const APP_VERSION = 'v2.3.0';
 
         // 強制破除手機瀏覽器快取並重新整理 (保留 localStorage 設定)
         function forceHardReload() {
@@ -1085,10 +1132,10 @@ function sheetToObjects(sheet) {
         // 預設範例資料
         const DEFAULT_DATA = {
             items: [
-                { id: '1', type: 'asset', name: '元大台灣50 (0050)', category: '股票 / ETF', ticker: 'TW:0050', shares: 10000, avgCost: 78.5, currentPrice: 90.6, amount: 906000, rate: '', note: '長期定期定額' },
+                { id: '1', type: 'asset', name: '元大台灣50 (0050)', category: '股票 / ETF', ticker: 'TW:0050', shares: 10000, avgCost: 78.5, currentPrice: 90.6, amount: 906000, rate: '', note: '長期定期定額', updatedAt: '2026-12-14' },
                 { id: '2', type: 'asset', name: '新竹市自住大樓', category: '房地產', amount: 14500000, rate: '', note: '市價估算' },
                 { id: '3', type: 'asset', name: '高利活存緊急預備金', category: '現金 / 定存', amount: 650000, rate: '', note: '6個月生活費' },
-                { id: '4', type: 'asset', name: 'Vanguard 標普500 (VOO)', category: '股票 / ETF', ticker: 'US:VOO', shares: 70, avgCost: 14200, currentPrice: 17850, amount: 1249500, rate: '', note: '折合台幣計價' },
+                { id: '4', type: 'asset', name: 'Vanguard 標普500 (VOO)', category: '股票 / ETF', ticker: 'US:VOO', shares: 70, avgCost: 14200, currentPrice: 17850, amount: 1249500, rate: '', note: '折合台幣計價', updatedAt: '2026-12-14' },
                 { id: '5', type: 'liability', name: '自住房屋貸款', category: '房屋貸款', amount: 9800000, rate: 2.18, note: '30年期房貸' },
                 { id: '6', type: 'liability', name: '電動車分期貸款', category: '汽車貸款', amount: 450000, rate: 2.50, note: '剩餘24期' }
             ],
@@ -1137,13 +1184,15 @@ function sheetToObjects(sheet) {
         let cashFlowTrendChartInstance = null;
         let expenseCategoryChartInstance = null;
 
-        // 統一日期格式化：無論來自字串或 ISO 時間戳，皆純粹輸出 YYYY-MM-DD（去除時分秒）
+        // 統一日期格式化：純粹輸出 YYYY-MM-DD（去除時分秒）
         function formatDateYMD(rawDate) {
             if (!rawDate) return '';
             const str = String(rawDate).trim();
             if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
             if (/^\d{4}-\d{2}$/.test(str)) return `${str}-01`;
-            if (str.includes('T')) {
+            if (str.includes('T') || str.includes(' ')) {
+                const datePart = str.split(/[T ]/)[0];
+                if (/^\d{4}-\d{2}-\d{2}$/.test(datePart) && !str.endsWith('Z')) return datePart;
                 const parsed = new Date(str);
                 if (!isNaN(parsed.getTime())) {
                     const y = parsed.getFullYear();
@@ -1151,7 +1200,7 @@ function sheetToObjects(sheet) {
                     const d = String(parsed.getDate()).padStart(2, '0');
                     return `${y}-${m}-${d}`;
                 }
-                return str.split('T')[0];
+                return datePart;
             }
             return str.slice(0, 10);
         }
@@ -1160,6 +1209,12 @@ function sheetToObjects(sheet) {
         function getTodayYMD() {
             const now = new Date();
             return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        }
+
+        // 取得當前時間 YYYY-MM-DD HH:mm
+        function getNowDateTime() {
+            const now = new Date();
+            return `${getTodayYMD()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
         }
 
         // 取得當前月份 YYYY-MM
@@ -1266,6 +1321,7 @@ function sheetToObjects(sheet) {
                         date: formatDateYMD(c.date)
                     }));
                     appState.fireConfig = parsed.fireConfig || DEFAULT_DATA.fireConfig;
+                    applyQuoteCacheToItems();
                 } catch (e) {
                     appState = { ...appState, ...DEFAULT_DATA };
                 }
@@ -1278,10 +1334,31 @@ function sheetToObjects(sheet) {
             updateSyncBadge();
             renderAll();
 
-            // 若有設定 Google 試算表網址，自動背景拉取最新資料
             if (appState.gasUrl) {
                 syncWithGoogleSheets(true);
             }
+        }
+
+        // 將 quoteCache 中較新日期的報價套用到資產明細
+        function applyQuoteCacheToItems() {
+            appState.items.forEach(item => {
+                if (item.type === 'asset' && item.category === '股票 / ETF' && item.ticker) {
+                    const key = item.ticker.trim().toUpperCase();
+                    const cached = appState.quoteCache[key];
+                    if (cached && Number(cached.price) > 0) {
+                        const cachedDate = String(cached.updatedAt || '');
+                        const itemDate = String(item.updatedAt || '');
+                        if (!itemDate || cachedDate >= itemDate) {
+                            item.currentPrice = Number(cached.price);
+                            item.updatedAt = cachedDate;
+                            const shares = Number(item.shares) || 0;
+                            if (shares > 0) {
+                                item.amount = Math.round(shares * Number(cached.price));
+                            }
+                        }
+                    }
+                }
+            });
         }
 
         // 合併股票名錄並去重
@@ -1359,7 +1436,8 @@ function sheetToObjects(sheet) {
                     const curPrice = Number(item.currentPrice) || 0;
 
                     if (item.category === '股票 / ETF' && shares > 0) {
-                        stockMetaHtml = `<div class="text-xs text-indigo-600 font-medium mt-0.5">${item.ticker ? escapeHtml(item.ticker) + ' · ' : ''}${shares.toLocaleString()} 股 @ ${curPrice.toLocaleString()}</div>`;
+                        const priceDateTag = item.updatedAt ? ` <span class="text-[11px] text-slate-400 font-normal">(${escapeHtml(formatDateYMD(item.updatedAt))} 報價)</span>` : '';
+                        stockMetaHtml = `<div class="text-xs text-indigo-600 font-medium mt-0.5">${item.ticker ? escapeHtml(item.ticker) + ' · ' : ''}${shares.toLocaleString()} 股 @ ${curPrice.toLocaleString()}${priceDateTag}</div>`;
                         if (avgCost > 0) {
                             const totalCost = shares * avgCost;
                             const pnl = amount - totalCost;
@@ -1465,7 +1543,6 @@ function sheetToObjects(sheet) {
 
         function renderCharts(fireTarget) {
             const ctxNet = document.getElementById('netWorthChart').getContext('2d');
-            // 淨資產變化圖表日期一律格式化為純淨年月日 YYYY-MM-DD（去除時分秒）
             const labels = appState.history.map(h => formatDateYMD(h.date));
             const netWorthData = appState.history.map(h => h.netWorth);
             const assetsData = appState.history.map(h => h.assets);
@@ -2126,13 +2203,17 @@ function sheetToObjects(sheet) {
             const shares = isStock ? (parseFloat(document.getElementById('itemShares').value) || '') : '';
             const avgCost = isStock ? (parseFloat(document.getElementById('itemAvgCost').value) || '') : '';
             const currentPrice = isStock ? (parseFloat(document.getElementById('itemCurrentPrice').value) || '') : '';
+            const nowDt = getNowDateTime();
 
             if (isStock && ticker && Number(currentPrice) > 0) {
-                appState.quoteCache[ticker] = { price: Number(currentPrice), updatedAt: new Date().toISOString() };
+                appState.quoteCache[ticker] = { price: Number(currentPrice), updatedAt: nowDt };
                 localStorage.setItem('wealthflow_quote_cache', JSON.stringify(appState.quoteCache));
             }
 
-            const itemPayload = { id, type, name, category, amount, rate, note, ticker, shares, avgCost, currentPrice };
+            const existingItem = id ? appState.items.find(i => String(i.id) === String(id)) : null;
+            const updatedAt = isStock ? nowDt : (existingItem ? (existingItem.updatedAt || nowDt) : nowDt);
+
+            const itemPayload = { id, type, name, category, amount, rate, note, ticker, shares, avgCost, currentPrice, updatedAt };
 
             if (id) {
                 const idx = appState.items.findIndex(i => String(i.id) === String(id));
@@ -2165,6 +2246,7 @@ function sheetToObjects(sheet) {
             try {
                 let updatedCount = 0;
                 const tickers = [...new Set(stockItems.map(s => s.ticker.trim().toUpperCase()))];
+                let quoteDateStr = getNowDateTime();
 
                 if (appState.gasUrl) {
                     const url = `${appState.gasUrl}?action=quotes&tickers=${encodeURIComponent(tickers.join(','))}&token=${encodeURIComponent(appState.gasToken)}`;
@@ -2177,14 +2259,15 @@ function sheetToObjects(sheet) {
                     }
 
                     if (data.status === 'success' && data.quotes) {
-                        const nowIso = new Date().toISOString();
+                        quoteDateStr = data.updatedAt || getNowDateTime();
                         stockItems.forEach(item => {
                             const key = item.ticker.toUpperCase();
                             const livePrice = Number(data.quotes[key]);
                             if (livePrice > 0) {
                                 item.currentPrice = livePrice;
                                 item.amount = Math.round(Number(item.shares) * livePrice);
-                                appState.quoteCache[key] = { price: livePrice, updatedAt: nowIso };
+                                item.updatedAt = quoteDateStr;
+                                appState.quoteCache[key] = { price: livePrice, updatedAt: quoteDateStr };
                                 updatedCount++;
                             }
                         });
@@ -2198,6 +2281,7 @@ function sheetToObjects(sheet) {
                         const newPrice = Number((basePrice * fluctuation).toFixed(2));
                         item.currentPrice = newPrice;
                         item.amount = Math.round(Number(item.shares) * newPrice);
+                        item.updatedAt = quoteDateStr;
                         updatedCount++;
                     });
                 }
@@ -2206,8 +2290,8 @@ function sheetToObjects(sheet) {
                     updateTodaySnapshot();
                     saveToLocal(true);
                     renderAll();
-                    const modeTip = appState.gasUrl ? '已精準向 Yahoo Finance 更新持有標的' : '已模擬更新（串聯試算表可抓真實報價）';
-                    showToast(`${modeTip} ${updatedCount} 檔現價與未實現損益！`, 'success');
+                    const modeTip = appState.gasUrl ? `已更新 ${updatedCount} 檔最新報價 (${formatDateYMD(quoteDateStr)})` : `已模擬更新 ${updatedCount} 檔現價`;
+                    showToast(modeTip, 'success');
                 } else {
                     showToast('未能取得有效報價，請確認 Apps Script 已部署最新版本', 'error');
                 }
@@ -2401,11 +2485,25 @@ function sheetToObjects(sheet) {
                         mergeStockDirectory(result.directory);
                     }
 
+                    if (result.latestQuotes && typeof result.latestQuotes === 'object') {
+                        Object.keys(result.latestQuotes).forEach(k => {
+                            const remoteQ = result.latestQuotes[k];
+                            const localQ = appState.quoteCache[k];
+                            if (!localQ || String(remoteQ.updatedAt) >= String(localQ.updatedAt)) {
+                                appState.quoteCache[k] = remoteQ;
+                            }
+                        });
+                        localStorage.setItem('wealthflow_quote_cache', JSON.stringify(appState.quoteCache));
+                    }
+
                     if ((!result.items || result.items.length === 0) && pushIfEmpty && appState.items.length > 0) {
                         await pushToGoogleSheets();
                         if (!silent) showToast('驗證成功！已將本機初始資料上傳至 Google 試算表', 'success');
                     } else {
-                        if (result.items) appState.items = result.items;
+                        if (result.items) {
+                            appState.items = result.items;
+                            applyQuoteCacheToItems();
+                        }
                         if (result.history && result.history.length > 0) {
                             appState.history = result.history.map(h => ({
                                 ...h,
@@ -2426,7 +2524,7 @@ function sheetToObjects(sheet) {
                         if (!document.getElementById('cashflowView').classList.contains('hidden')) {
                             renderCashFlowDashboard();
                         }
-                        if (!silent) showToast('已從 Google 試算表同步最新資料！', 'success');
+                        if (!silent) showToast('已從 Google 試算表同步最新資料與報價！', 'success');
                     }
                     updateSyncBadge('connected');
                 } else {
@@ -2446,7 +2544,7 @@ function sheetToObjects(sheet) {
                 await fetch(appState.gasUrl, {
                     method: 'POST',
                     mode: 'no-cors',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                     body: JSON.stringify({
                         token: appState.gasToken,
                         items: appState.items,
