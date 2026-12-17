@@ -52,7 +52,7 @@
                     <div>
                         <span class="font-bold text-lg sm:text-xl tracking-tight text-slate-900">WealthFlow</span>
                         <span class="hidden md:inline-block ml-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">FIRE 財富自由版</span>
-                        <button onclick="forceHardReload()" id="appVersionBadge" title="點擊強制清除快取並重新載入最新版" class="ml-1 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-100 hover:bg-brand-50 hover:text-brand-600 text-slate-500 border border-slate-200/80 transition active:scale-95">v2.3.1</button>
+                        <button onclick="forceHardReload()" id="appVersionBadge" title="點擊強制清除快取並重新載入最新版" class="ml-1 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-100 hover:bg-brand-50 hover:text-brand-600 text-slate-500 border border-slate-200/80 transition active:scale-95">v2.3.2</button>
                     </div>
                 </div>
 
@@ -202,10 +202,16 @@
                             <h3 class="text-lg font-bold text-slate-900">淨資產變化與 FIRE 目標軌跡</h3>
                             <p class="text-xs text-slate-500">每次新增或更新紀錄時自動記錄快照，追蹤長期複利成長</p>
                         </div>
-                        <button onclick="recordSnapshotManual()" class="self-start sm:self-auto text-xs font-medium px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition flex items-center space-x-1">
-                            <i data-lucide="camera" class="w-3.5 h-3.5"></i>
-                            <span>記錄今日淨值快照</span>
-                        </button>
+                        <div class="flex items-center space-x-2 self-start sm:self-auto">
+                            <button onclick="toggleFireLineOnChart()" id="toggleFireLineBtn" class="text-xs font-medium px-3 py-1.5 bg-slate-100 hover:bg-amber-50 hover:text-amber-700 text-slate-600 rounded-lg border border-slate-200 transition flex items-center space-x-1">
+                                <i data-lucide="target" class="w-3.5 h-3.5"></i>
+                                <span id="toggleFireLineText">顯示 FIRE 目標線</span>
+                            </button>
+                            <button onclick="recordSnapshotManual()" class="text-xs font-medium px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition flex items-center space-x-1">
+                                <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                                <span>記錄今日淨值快照</span>
+                            </button>
+                        </div>
                     </div>
                     <div class="relative h-72 w-full">
                         <canvas id="netWorthChart"></canvas>
@@ -1073,7 +1079,7 @@ function sheetToObjects(sheet) {
     <!-- ==================== JavaScript 核心邏輯 ==================== -->
     <script>
         // 應用程式版本號 (每次改版更新時遞增)
-        const APP_VERSION = 'v2.3.1';
+        const APP_VERSION = 'v2.3.2';
 
         // 強制破除手機瀏覽器快取並重新整理 (保留 localStorage 設定)
         function forceHardReload() {
@@ -1183,6 +1189,23 @@ function sheetToObjects(sheet) {
         let allocationChartInstance = null;
         let cashFlowTrendChartInstance = null;
         let expenseCategoryChartInstance = null;
+
+        // 是否在淨資產變化圖中顯示 FIRE 目標線 (預設關閉以動態縮放 Y 軸)
+        let showFireLineOnChart = false;
+
+        function toggleFireLineOnChart() {
+            showFireLineOnChart = !showFireLineOnChart;
+            const btn = document.getElementById('toggleFireLineBtn');
+            const text = document.getElementById('toggleFireLineText');
+            if (showFireLineOnChart) {
+                btn.className = 'text-xs font-medium px-3 py-1.5 bg-amber-100 text-amber-800 border border-amber-300 rounded-lg transition flex items-center space-x-1';
+                text.textContent = '隱藏 FIRE 目標線';
+            } else {
+                btn.className = 'text-xs font-medium px-3 py-1.5 bg-slate-100 hover:bg-amber-50 hover:text-amber-700 text-slate-600 rounded-lg border border-slate-200 transition flex items-center space-x-1';
+                text.textContent = '顯示 FIRE 目標線';
+            }
+            renderCharts(getFireTarget());
+        }
 
         // 統一日期格式化：純粹輸出 YYYY-MM-DD（去除時分秒）
         function formatDateYMD(rawDate) {
@@ -1554,44 +1577,49 @@ function sheetToObjects(sheet) {
             const assetsData = appState.history.map(h => h.assets);
             const targetLineData = appState.history.map(() => fireTarget);
 
+            const datasets = [
+                {
+                    label: '淨資產 (Net Worth)',
+                    data: netWorthData,
+                    borderColor: '#4f46e5',
+                    backgroundColor: 'rgba(79, 70, 229, 0.12)',
+                    borderWidth: 3,
+                    fill: true,
+                    tension: 0.35,
+                    pointRadius: 4,
+                    pointBackgroundColor: '#4f46e5'
+                },
+                {
+                    label: '總資產 (Total Assets)',
+                    data: assetsData,
+                    borderColor: '#10b981',
+                    borderWidth: 2,
+                    borderDash: [4, 4],
+                    fill: false,
+                    tension: 0.35,
+                    pointRadius: 2
+                }
+            ];
+
+            if (showFireLineOnChart) {
+                datasets.push({
+                    label: 'FIRE 財富自由目標線',
+                    data: targetLineData,
+                    borderColor: '#f59e0b',
+                    borderWidth: 2,
+                    borderDash: [6, 4],
+                    fill: false,
+                    pointRadius: 0
+                });
+            }
+
             if (netWorthChartInstance) netWorthChartInstance.destroy();
 
             netWorthChartInstance = new Chart(ctxNet, {
                 type: 'line',
                 data: {
                     labels: labels,
-                    datasets: [
-                        {
-                            label: '淨資產 (Net Worth)',
-                            data: netWorthData,
-                            borderColor: '#4f46e5',
-                            backgroundColor: 'rgba(79, 70, 229, 0.12)',
-                            borderWidth: 3,
-                            fill: true,
-                            tension: 0.35,
-                            pointRadius: 4,
-                            pointBackgroundColor: '#4f46e5'
-                        },
-                        {
-                            label: '總資產 (Total Assets)',
-                            data: assetsData,
-                            borderColor: '#10b981',
-                            borderWidth: 2,
-                            borderDash: [4, 4],
-                            fill: false,
-                            tension: 0.35,
-                            pointRadius: 2
-                        },
-                        {
-                            label: 'FIRE 財富自由目標線',
-                            data: targetLineData,
-                            borderColor: '#f59e0b',
-                            borderWidth: 2,
-                            borderDash: [6, 4],
-                            fill: false,
-                            pointRadius: 0
-                        }
-                    ]
+                    datasets: datasets
                 },
                 options: {
                     responsive: true,
@@ -1610,6 +1638,7 @@ function sheetToObjects(sheet) {
                     scales: {
                         y: {
                             beginAtZero: false,
+                            grace: '10%',
                             grid: { color: '#f1f5f9' },
                             ticks: {
                                 callback: function(value) {
